@@ -70,6 +70,30 @@ export const refusal = ({ url, status, remaining }) => {
   return BUSY.includes(status) ? `HTTP ${status}: OpenAlex is busy, try again in a minute` : `HTTP ${status}`;
 };
 
+// ---- What a reading path cost, from the headers of OpenAlex's answers ------
+
+// Each answer says what it cost, what the connection has left for today and
+// its daily allowance; answers asked together arrive in any order, so the
+// least left is the latest.
+export const NOTHING_SPENT = { used: 0, remaining: null, limit: null };
+
+const header = (headers, name) => (headers.get(name) === null ? null : Number(headers.get(name)));
+
+export const spend = (spent, headers) => {
+  const left = header(headers, 'x-ratelimit-remaining');
+  return {
+    used: spent.used + (header(headers, 'x-ratelimit-credits-used') ?? 0),
+    remaining: left === null ? spent.remaining : Math.min(left, spent.remaining ?? left),
+    limit: header(headers, 'x-ratelimit-limit') ?? spent.limit,
+  };
+};
+
+const count = (n) => n.toLocaleString('en-US');
+
+export const spentText = ({ used, remaining, limit }) => (remaining === null || limit === null ? '' :
+  `It used ${count(used)} of the ${count(limit)} free credits OpenAlex gives your connection each day, ` +
+  `and ${count(remaining)} are left until midnight UTC.`);
+
 // ---- Citations: what a paper off the map cites, from OpenAlex ------------
 
 export const shortId = (url) => url.slice(url.lastIndexOf('/') + 1);

@@ -2,8 +2,7 @@
 // of the finished GIF. Run it through a Playwright `page` started in the site
 // root and already open at that folder's served address, whatever its port;
 // FRAMES is relative to the site root and starts empty. The walk reads one
-// topic's path and its groups, which cost about 20 of OpenAlex's free daily
-// credits.
+// topic's path and its groups, on OpenAlex's free daily credits.
 // docs/make_demo.sh turns the frames into the GIF.
 async (page) => {
   const BASE = new URL('/fieldmap/', page.url()).href;

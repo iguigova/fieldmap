@@ -82,9 +82,8 @@
           <input id="topic" type="search" name="topic" autocomplete="off">
           <button class="plain" type="submit">Build a reading path</button>
         </form>
-        <p class="meta">Your browser asks OpenAlex directly. A topic uses about 13 of the 1,000 credits
-          OpenAlex gives each connection a day for free, and a DOI about 5, plus one for each of its
-          groups, at most eight.</p>
+        <p class="meta">Your browser asks OpenAlex directly, on the free credits it gives your
+          connection each day, and a reading path says how many it used.</p>
         <p id="topic-status" role="status" aria-live="polite"></p>
         <div id="topic-path"></div>
       </div>
@@ -186,8 +185,8 @@ import {
   FIELDS_URL, HEIGHT, WIDTH, afterText, candidates, citations, citedCounts, citersUrl, citingReviews, coreWorks,
   entries, feeText, foundations, layout, licenceText, links, mapUrl, mostCited, newPapers, newPapersUrl, newSince,
   ordered, otherFields, paperUrl, place, placementText, readMap, recordsUrl, recurrence, refusal, reviewsUrl, sample,
-  searchUrl, shortId, soft, steps, tally, toLookUp, topicAsk, topicCore, topicMap, topicNew, topicReviews,
-  topicSearch, venues, waiverText, yearBefore,
+  searchUrl, shortId, soft, spend, spentText, steps, tally, toLookUp, topicAsk, topicCore, topicMap, topicNew,
+  topicReviews, topicSearch, venues, waiverText, yearBefore, NOTHING_SPENT,
 } from './fieldmap.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -212,10 +211,11 @@ const svgEl = (tag, attrs = {}, text) => {
   if (text !== undefined) node.textContent = text;
   return node;
 };
-const getJson = async (url) => {
+const getJson = async (url, heard = () => {}) => {
   const response = await fetch(url);
   const remaining = response.headers.get('x-ratelimit-remaining');
   if (!response.ok) throw new Error(refusal({ url, status: response.status, remaining }));
+  heard(response.headers);
   return response.json();
 };
 const today = () => new Date().toISOString().slice(0, 10);
@@ -452,17 +452,17 @@ const sayTopic = (text, error = false) => {
 
 // The works a reading path is read from: a topic's search, ranked by how well
 // each matches it, or a paper and its citers, which no search has ranked.
-const found = async (ask) => {
+const found = async (get, ask) => {
   if (ask.kind === 'topic') {
-    const works = (await getJson(searchUrl(ask.text))).results;
+    const works = (await get(searchUrl(ask.text))).results;
     return { label: ask.text, works, searched: works };
   }
-  const [seed] = (await getJson(paperUrl(ask.doi))).results;
+  const [seed] = (await get(paperUrl(ask.doi))).results;
   if (!seed) throw new Error(`OpenAlex has no paper with the DOI ${ask.doi}`);
-  return { label: seed.title, works: [seed, ...(await getJson(citersUrl(shortId(seed.id)))).results], searched: [] };
+  return { label: seed.title, works: [seed, ...(await get(citersUrl(shortId(seed.id)))).results], searched: [] };
 };
 
-const pathOf = async (works, since) => {
+const pathOf = async (get, works, since) => {
   const counts = citedCounts(works);
   const core = topicCore(counts);
   if (!core.length) return { counts, core, records: [], citing: [], fresh: [], groups: [] };
@@ -470,7 +470,7 @@ const pathOf = async (works, since) => {
   const [records, citing, fresh, ...groupRecords] = await Promise.all([
     recordsUrl(candidates(counts)), reviewsUrl(core), newPapersUrl(core, since, today()),
     ...groups.map((g) => recordsUrl(candidates(g.counts))),
-  ].map(getJson));
+  ].map(get));
   return {
     counts, core, records: records.results, citing: citing.results, fresh: fresh.results,
     groups: groups.map((g, k) => ({ ...g, records: groupRecords[k].results })),
@@ -536,9 +536,9 @@ const groupsPart = (groups, found) => {
 
 const part = (heading, content) => [el('h4', {}, heading), content];
 
-const drawPath = ({ label, works, searched }, path, since) => $('topic-path').replaceChildren(
+const drawPath = ({ label, works, searched }, path, since, cost) => $('topic-path').replaceChildren(
   el('h3', {}, label),
-  el('p', { class: 'meta' }, `Read from ${papersOf(works.length)} OpenAlex found.`),
+  el('p', { class: 'meta' }, `Read from ${papersOf(works.length)} OpenAlex found. ${cost}`.trim()),
   ...part('Reviews to start with', listOr(topicReviews(path.core, searched, [...works, ...path.citing]), starter, 'OpenAlex has no review on it.')),
   ...part('Reading order', listOr(steps(ordered(foundations(path.counts, path.records)), path.counts),
     step('found for it'), 'None of the works found cites another work.')),
@@ -551,15 +551,17 @@ const drawPath = ({ label, works, searched }, path, since) => $('topic-path').re
 const readTopic = async (text) => {
   const run = ++asked;
   const since = yearBefore(today());
+  let spent = NOTHING_SPENT;
+  const get = (url) => getJson(url, (headers) => { spent = spend(spent, headers); });
   try {
     const ask = topicAsk(text);
     sayTopic('Asking OpenAlex…');
-    const source = await found(ask);
+    const source = await found(get, ask);
     if (!source.works.length) throw new Error('OpenAlex found no works for it');
-    const path = await pathOf(source.works, since);
+    const path = await pathOf(get, source.works, since);
     if (run !== asked) return;
     sayTopic('');
-    drawPath(source, path, since);
+    drawPath(source, path, since, spentText(spent));
   } catch (e) {
     if (run === asked) sayTopic(`No reading path: ${e.message}.`, true);
   }

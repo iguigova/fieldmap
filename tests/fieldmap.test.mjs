@@ -8,6 +8,7 @@ import {
   coupling, couplingVectors, groupNames, groupsOf, mds, nearestGroups, pickName, topicMap,
   otherFields, paperUrl, place, placedIn, placementText, readMap, recordsUrl, recurrence, refusal, reviewsUrl, sample, searchUrl, shortId, shortName,
   soft, steps, tally, titleTerms, toLookUp, topicAsk, topicCore, topicNew, topicReviews, topicSearch, venues, waiverText, yearBefore,
+  NOTHING_SPENT, spend, spentText,
 } from '../fieldmap.js';
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
@@ -530,4 +531,23 @@ test('a refusal says whether OpenAlex is busy or out of credits for today', () =
     "HTTP 429: today's free OpenAlex credits are spent until midnight UTC");
   assert.equal(refusal({ url: at, status: 404, remaining: '806' }), 'HTTP 404');
   assert.equal(refusal({ url: 'data/biostatistics.json', status: 503, remaining: '0' }), 'HTTP 503');
+});
+
+const answered = (used, remaining, limit = 1000) => new Headers({
+  'x-ratelimit-credits-used': String(used), 'x-ratelimit-remaining': String(remaining), 'x-ratelimit-limit': String(limit),
+});
+
+test("a reading path's cost adds up its answers' credits, and the least left is what is left", () => {
+  const spent = [answered(10, 990), answered(1, 988), answered(1, 989)].reduce(spend, NOTHING_SPENT);
+  assert.deepEqual(spent, { used: 12, remaining: 988, limit: 1000 });
+  assert.equal(spentText({ used: 1234, remaining: 8766, limit: 10000 }),
+    'It used 1,234 of the 10,000 free credits OpenAlex gives your connection each day, and 8,766 are left until midnight UTC.');
+});
+
+test('an answer without rate-limit headers costs nothing, and a path with none says nothing of credits', () => {
+  assert.deepEqual(spend(NOTHING_SPENT, new Headers()), NOTHING_SPENT);
+  assert.deepEqual(spend({ used: 10, remaining: 990, limit: 1000 }, new Headers()), { used: 10, remaining: 990, limit: 1000 });
+  assert.equal(spentText(NOTHING_SPENT), '');
+  assert.equal(spentText({ used: 1, remaining: 5, limit: null }), '');
+  assert.equal(spentText({ used: 1, remaining: null, limit: 1000 }), '');
 });

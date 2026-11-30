@@ -84,9 +84,11 @@ so a reading path can be shared as a link.
 ## A topic's reading path
 
 The browser asks OpenAlex directly, from the reader's connection, so a
-reading path costs nothing to host. OpenAlex gives each connection 1,000
-free credits a day: a search costs 10 and any other request 1, so a topic
-takes 13 and a DOI 5, plus one for each of its groups.
+reading path costs nothing to host. OpenAlex gives each connection free
+credits a day, and each answer states what it cost, what is left and the
+daily allowance in its `X-RateLimit-Credits-Used`, `X-RateLimit-Remaining`
+and `X-RateLimit-Limit` headers; the page adds them up and says under a
+reading path how many it used and how many are left.
 
 - **Works:** one page of 200 from OpenAlex's search for the topic,
   articles and reviews, in the order it ranks them; for a DOI, the paper
@@ -424,8 +426,8 @@ The demo GIF: serve the folder above on any port, open it in a
 Playwright page started in that folder, and run `docs/demo.playwright.js`
 through that page. It records frames into `docs/frames/`, and
 `docs/make_demo.sh` turns them into `docs/demo.gif`. Its walk reads one
-topic's reading path and its groups, so it uses about 20 OpenAlex
-credits.
+topic's reading path and its groups, and the page says under that path
+how many OpenAlex credits it used.
 
 ## Who cites a paper
 
