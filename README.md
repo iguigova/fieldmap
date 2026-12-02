@@ -230,5 +230,7 @@ A pull request is welcome too.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE). The data is OpenAlex's, under CC0, and the
-journal records DOAJ's, under [DOAJ's terms](https://doaj.org/terms/).
+MIT. See [LICENSE](LICENSE).
+
+The data is OpenAlex's, under CC0, and the journal records DOAJ's, under
+[DOAJ's terms](https://doaj.org/terms/).
