@@ -7,3 +7,10 @@ __pycache__/
 data/raw/
 .claude/session_history.md
 docs/frames/
+
+# Secrets never enter git.
+.secrets/
+.env
+.env.*
+.ssh/
+!.env.example
