@@ -141,6 +141,12 @@ export const mapUrl = (search) => {
   return `data/${name}.json`;
 };
 
+// What a subfield's own reviews say when it has none: a map whose journals
+// publish no reviews says that, not that its reviews cite other subfields.
+export const noReviewsText = (fieldMap) => (fieldMap.reviews.fetched
+  ? "None of the map's reviews cites mostly this subfield's work."
+  : "The map's journals publish no papers OpenAlex types as reviews.");
+
 // Every built field but the one shown, for the page to link to.
 export const otherFields = (index, fieldMap) => index.filter((f) => f.slug !== fieldMap.scope.slug);
 

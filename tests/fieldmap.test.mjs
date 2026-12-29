@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import {
   FIELDS_URL, HEIGHT, WIDTH, afterText, candidates, citations, citedCounts, citersUrl, citingReviews, cleanDoi, coreWorks, entries,
-  feeText, foundations, layout, licenceText, links, lookupUrl, mapUrl, mostCited, newPapers, newPapersUrl, newSince, ordered,
+  feeText, foundations, layout, licenceText, links, lookupUrl, mapUrl, mostCited, newPapers, newPapersUrl, newSince, noReviewsText, ordered,
   coupling, couplingVectors, groupNames, groupsOf, mds, nearestGroups, pickName, topicMap,
   otherFields, paperUrl, place, placedIn, placementText, readMap, recordsUrl, recurrence, refusal, reviewsUrl, sample, searchUrl, shortId, shortName,
   soft, steps, tally, titleTerms, toLookUp, topicAsk, topicCore, topicNew, topicReviews, topicSearch, venues, waiverText, yearBefore,
@@ -351,6 +351,13 @@ test('a page address names the map it shows', () => {
 test('the page links every other built field', () => {
   const index = [{ slug: 'biostatistics', name: 'biostatistics' }, { slug: 'ecology', name: 'ecology' }];
   assert.deepEqual(otherFields(index, FIELD_MAP), [{ slug: 'ecology', name: 'ecology' }]);
+});
+
+test("a subfield without reviews says whether the map's journals publish any", () => {
+  assert.equal(noReviewsText({ reviews: { fetched: 545, placed: 524 } }),
+    "None of the map's reviews cites mostly this subfield's work.");
+  assert.equal(noReviewsText({ reviews: { fetched: 0, placed: 0 } }),
+    "The map's journals publish no papers OpenAlex types as reviews.");
 });
 
 test('placement is stated as the share of held-back papers placed right', () => {

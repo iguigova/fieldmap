@@ -184,7 +184,7 @@
 import {
   FIELDS_URL, HEIGHT, WIDTH, afterText, candidates, citations, citedCounts, citersUrl, citingReviews, coreWorks,
   entries, feeText, foundations, layout, licenceText, links, mapUrl, mostCited, newPapers, newPapersUrl, newSince,
-  ordered, otherFields, paperUrl, place, placementText, readMap, recordsUrl, recurrence, refusal, reviewsUrl, sample,
+  noReviewsText, ordered, otherFields, paperUrl, place, placementText, readMap, recordsUrl, recurrence, refusal, reviewsUrl, sample,
   searchUrl, shortId, soft, spend, spentText, steps, tally, toLookUp, topicAsk, topicCore, topicMap, topicNew,
   topicReviews, topicSearch, venues, waiverText, yearBefore, NOTHING_SPENT,
 } from './fieldmap.js';
@@ -284,7 +284,7 @@ const listOf = (items, item) => {
 
 const listOr = (items, item, none) => (items.length ? listOf(items, item) : el('p', { class: 'meta' }, none));
 
-const reviews = (cluster) => listOr(cluster.reviews, starter, "None of the map's reviews cites mostly this subfield's work.");
+const reviews = (cluster) => listOr(cluster.reviews, starter, noReviewsText(fieldMap));
 
 const step = (whose) => (p) => {
   const li = el('li');
