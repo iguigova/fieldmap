@@ -11,9 +11,10 @@
 <style>
   .controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 8px 0 4px; }
   .controls label { font-weight: 700; }
-  input[type=file] { font: inherit; min-height: 44px; }
-  input[type=search] { font: inherit; min-height: 44px; padding: 6px 10px; color: var(--ink); background: var(--bg);
-    border: 1px solid var(--muted); border-radius: 4px; width: min(100%, 36ch); }
+  input[type=file] { font: inherit; max-width: 100%; }
+  .method { columns: 3 320px; column-gap: 36px; }
+  .method p { break-inside: avoid; }
+  input[type=search] { width: min(100%, 36ch); }
   #topic-status.error { color: var(--link); font-weight: 700; }
   #status { min-height: 1.6em; color: var(--ink); }
   #status.error { color: var(--link); font-weight: 700; }
@@ -36,16 +37,14 @@
   .meta { color: var(--muted); font-size: 13px; }
   .mark { font-weight: 700; }
   details { margin-top: 4px; }
-  summary { cursor: pointer; color: var(--link); min-height: 24px; }
   details ol { margin-top: 6px; }
   details h4 { margin: 8px 0 0; font-size: 14px; }
   :target { scroll-margin-top: 16px; }
   :target .name { color: var(--title); }
-  @media (max-width: 640px) { section { grid-template-columns: minmax(0, 1fr); } section > h2 { margin-bottom: 10px; } }
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap spread">
   <header>
     <div>
       <h1 id="title">Fieldmap</h1>
@@ -55,15 +54,43 @@
   </header>
 
   <main>
-    <section>
-      <h2>What this is</h2>
-      <div>
-        <p class="lead">It's hard to spot a gap in your reading when you've never heard of the
-          subfield. This map is built from the papers themselves, not from anyone's list. Load
-          your reference library, and the subfields you've never read show up as gaps.</p>
-        <p id="scope" class="meta"></p>
-      </div>
+    <section class="stage" aria-label="The map">
+      <figure>
+        <div class="scroller" tabindex="0" role="region" aria-label="Map of subfields, scrolls sideways on a narrow screen">
+          <svg id="map" role="group" aria-labelledby="map-caption"></svg>
+        </div>
+        <figcaption id="map-caption">
+          Each circle is a subfield, sized by its number of papers. Circles close together share
+          words and citations, and a line joins each subfield to the three it cites and is cited by
+          most. Point at or tab to a circle to light up its three; select it to see it below.
+          <br>
+          <span class="key"><i>Italic name:</i> soft, found again in at most half the reruns</span>
+          <span id="key" hidden>
+            <span class="key"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="var(--link)"/></svg>Filled, with a count: you have read it</span>
+            <span class="key"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="4 3"/></svg>Hollow, dashed: a gap</span>
+          </span>
+        </figcaption>
+      </figure>
+
     </section>
+
+    <div class="support">
+      <section>
+        <h2>Find the gaps</h2>
+        <p>It’s hard to spot a gap in your reading when you’ve never heard of the subfield. This map is built from the papers themselves, so what you’ve never read shows up.</p>
+        <p id="scope" class="meta"></p>
+      </section>
+      <section>
+        <h2>Lay your reading on it</h2>
+        <div class="controls">
+          <button id="sample" type="button">Try a sample reading list</button>
+          <label for="bibtex">Or load a BibTeX file</label>
+          <input id="bibtex" type="file" accept=".bib,.bibtex,.txt,text/plain">
+        </div>
+        <p id="status" role="status" aria-live="polite"></p>
+        <p class="meta">Zotero, Mendeley and most reference managers export BibTeX. The file stays in your browser. Only the DOIs of papers that aren’t on the map are sent, to OpenAlex, to look up what they cite.</p>
+      </section>
+    </div>
 
     <section>
       <h2>Any topic</h2>
@@ -84,50 +111,15 @@
     </section>
 
     <section>
-      <h2>Your reading</h2>
-      <div>
-        <div class="controls">
-          <label for="bibtex">Load a BibTeX file</label>
-          <input id="bibtex" type="file" accept=".bib,.bibtex,.txt,text/plain">
-          <button id="sample" type="button">Try a sample reading list</button>
-        </div>
-        <p class="meta">Zotero, Mendeley and most reference managers export BibTeX. The file stays
-          in your browser. Only the DOIs of papers that aren't on the map are sent, to OpenAlex, to
-          look up what those papers cite.</p>
-        <p id="status" role="status" aria-live="polite"></p>
-      </div>
-    </section>
-
-    <section>
-      <h2>The map</h2>
-      <div>
-        <figure>
-          <div class="scroller" tabindex="0" role="region" aria-label="Map of subfields, scrolls sideways on a narrow screen">
-            <svg id="map" role="group" aria-labelledby="map-caption"></svg>
-          </div>
-          <figcaption id="map-caption">
-            Each circle is a subfield, sized by its number of papers. Circles close together share
-            words and citations, and a line joins each subfield to the three it cites and is cited by
-            most. Point at or tab to a circle to light up its three; select it to see it below.
-            <br>
-            <span class="key"><i>Italic name:</i> soft, found again in at most half the reruns</span>
-            <span id="key" hidden>
-              <span class="key"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="var(--link)"/></svg>Filled, with a count: you have read it</span>
-              <span class="key"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="4 3"/></svg>Hollow, dashed: a gap</span>
-            </span>
-          </figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <section>
       <h2>The subfields</h2>
       <div id="lists"></div>
     </section>
 
     <section>
-      <h2>How it's made</h2>
-      <div>
+      <h2>How it’s made</h2>
+      <details>
+        <summary>Where the papers come from, how they are grouped, and what each list means</summary>
+        <div class="method">
         <p><span id="source"></span> Papers are
           grouped by the words in their titles and abstracts and by the papers they cite. Each
           group is named by the words that set it apart, so the names are rough. A paper without an
@@ -167,21 +159,17 @@
         <p>The groups come from k-means on each paper's words and citations, set to <span id="groups"></span> groups.
           Every step and setting is in the <a href="https://github.com/iguigova/fieldmap/blob/main/docs/method.md#method">method</a>.
           The code was written with Claude, an AI assistant.</p>
-      </div>
+        </div>
+      </details>
     </section>
 
     <section>
       <h2>Edges</h2>
-      <div>
-        <ul>
-          <li>A map holds only its field's journals, from 2015 to 2025. A subfield that publishes
-            mostly elsewhere looks smaller than it is, and a classic from before 2015 isn't in a
-            reading order.</li>
-          <li>The number of subfields is set by hand, and a soft subfield's edges depend on chance.</li>
-          <li>Citations tell which works build on a topic, not whether they're about it.</li>
-          <li>It maps a field. It doesn't follow the citations to one paper; Semantic Scholar's
-            alerts do that.</li>
-        </ul>
+      <div class="captions">
+        <div><h3>Its journals only</h3><p>A map holds its field’s journals, from 2015 to 2025. A subfield that publishes mostly elsewhere looks smaller than it is, and an older classic isn’t in a reading order.</p></div>
+        <div><h3>Soft edges</h3><p>The number of subfields is set by hand, and a soft subfield’s edges depend on chance.</p></div>
+        <div><h3>Citing isn’t agreeing</h3><p>Citations tell which works build on a topic, not whether they’re about it.</p></div>
+        <div><h3>A field, not a paper</h3><p>It doesn’t follow the citations to one paper. Semantic Scholar’s alerts do that.</p></div>
       </div>
     </section>
   </main>
