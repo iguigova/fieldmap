@@ -7,8 +7,10 @@ const OPENALEX = 'https://api.openalex.org/works';
 // OpenAlex takes up to 100 values in one filter; a DOI can name two works.
 const LOOKUP_BATCH = 50;
 const LOOKUP_PAGE = 200;
-// The pipeline's tokenizer: runs of two or more word characters.
+// The pipeline's tokenizer: runs of two or more word characters holding a
+// letter.
 const WORD = /[\p{L}\p{N}_]{2,}/gu;
+const LETTER = /\p{L}/u;
 // A DOI holding a filter separator cannot be looked up.
 const SEPARATOR = /[,|]/;
 // Works citing a set's core works: new papers, newest first, and reviews,
@@ -152,7 +154,7 @@ export const placementText = ({ held_back: held, by_citations: cited, by_title: 
 export const readMap = (json) => ({ ...json, stopWords: new Set(json.stop_words) });
 
 export const titleTerms = (stopWords, title) => {
-  const words = (title.toLowerCase().match(WORD) ?? []).filter((w) => !stopWords.has(w));
+  const words = (title.toLowerCase().match(WORD) ?? []).filter((w) => LETTER.test(w) && !stopWords.has(w));
   return [...words, ...words.slice(1).map((w, i) => `${words[i]} ${w}`)];
 };
 
