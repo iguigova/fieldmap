@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { SHOWN, coreWorks, newPapers, newPapersUrl, newSince, placedIn, readMap } from '../fieldmap.js';
 
 const today = new Date().toISOString().slice(0, 10);
+const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 
 const getJson = async (url) => {
   const response = await fetch(url);
@@ -16,7 +17,7 @@ const getJson = async (url) => {
 };
 
 const measure = async (slug) => {
-  const fieldMap = readMap(JSON.parse(readFileSync(new URL(`../data/${slug}.json`, import.meta.url))));
+  const fieldMap = readMap(read(`../data/${slug}.json`), read('../data/fields.json'));
   let full = 0;
   let asked = 0;
   let placed = 0;

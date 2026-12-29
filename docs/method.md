@@ -154,7 +154,9 @@ setting.
    verse or volume number is none. English stop words are dropped, with
    German and French articles and prepositions, and words every methods
    abstract uses, such as *method*, *model* and *propose*. A term is kept when it is in at least
-   5 papers and at most 40% of them.
+   5 papers and at most 40% of them. The build writes these stop words
+   into `data/fields.json`, the index of maps, where the page reads them
+   for a title it places and for a topic's titles.
 3. **Citations.** Each paper becomes a second TF-IDF vector, whose terms
    are the works it cites. A cited work is kept when at least 2 papers
    cite it.
@@ -276,14 +278,20 @@ no clear optimum: seeds agree more at k = 50 on every map.
 
 Books have no abstracts or reference lists, and OpenAlex holds articles,
 so a subject's books are read from [Open Library](https://openlibrary.org)
-instead, in the browser, as a topic's works are read from OpenAlex.
+instead, in the browser, as a topic's works are read from OpenAlex. A
+subject's map, `?books=<subject>`, takes the field map's place on the
+page, as a topic's map, `?topic=<text>`, does.
 
 - **Books:** the 200 books Open Library files under the subject, those
   with the most editions first. On 2026-12-29 it filed 21,366 under
   science fiction and 16,918 under picture books.
 - **Subjects:** each book's Open Library subjects, lower case, once
-  each. A heading's *, fiction* is dropped, so *bears, fiction* and
-  *bears* are one. A cataloguer's key:value tag, such as
+  each. A heading's *, fiction* and a closing qualifier such as
+  *(fictitious character)* are dropped, so *bears, fiction* and *bears*
+  are one. A bookshop's shelf heading counts as its last part other than
+  *general*, so *fiction, science fiction, space opera* is *space opera*,
+  and a heading in two reversed parts is turned round, so *dent, arthur*
+  is *arthur dent*. A cataloguer's key:value tag, such as
   *award:caldecott_award*, and a reading level are left out.
 - **Groups:** a book's subjects take the place of a work's citations in
   a topic's groups: each subject is weighted by how few of the books
@@ -292,12 +300,27 @@ instead, in the browser, as a topic's works are read from OpenAlex.
   books or more, at most eight. A group is named by its most telling
   subjects, scored as a topic group's title terms are, and lists its
   five books with the most editions.
+- **Your reading:** a Goodreads or Open Library export, as CSV, read in
+  the browser. A book counts when it is on Goodreads' *read* shelf or
+  Open Library's *Already Read*, or always when the file has neither
+  column. It is on the map when its Open Library work is one of the
+  map's books, or its title, up to any subtitle, is and the authors share
+  a surname. A book on the map in a group counts in that group. Any
+  other is placed in the group whose subjects its own share most, by the
+  cosine of their subject vectors, weighted as the groups are: its
+  subjects come from the map's own record of it, from Open Library's
+  export, or from Open Library's search by its ISBNs, 50 to a request.
+  A book that shares no weighted subject with any group is not placed.
+  The sample reading list reads the three books with the most editions
+  in each of the larger half of the groups.
 
-On 2026-12-29, science fiction's groups included *english science
-fiction; utopias*, opening with *The Time Machine*, *1984* and *Brave New
-World*, and *fiction, horror; fiction, thrillers, general*, opening with
-*Frankenstein*. Picture books' included *domestic animals; farm life*
-and *dogs; sleep; bedtime*. Open Library's subjects mix themes with
+On 2026-12-29, science fiction's six groups included *english science
+fiction; british and irish fiction; utopias*, opening with
+*Frankenstein*, *The Time Machine* and *1984*; *space opera; john carter*,
+opening with *A Princess of Mars*; and *arthur dent; ford prefect*,
+opening with *The Hitchhiker's Guide to the Galaxy*. Picture books'
+eight included *domestic animals; farm life* and *dogs; bedtime;
+sleep*. Open Library's subjects mix themes with
 formats and languages, such as *board books* and *spanish language*, so
 some groups are a format rather than a theme.
 

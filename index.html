@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fieldmap</title>
-<meta name="description" content="A map of a research field's subfields, built from its papers, with your reading list laid over it so the subfields you have not read show up.">
+<meta name="description" content="A map of a research field's subfields, a topic's works or a subject's books, with your reading laid over it so the parts you have not read show up.">
 <link rel="stylesheet" href="../brand.css">
 <script src="../brand.js"></script>
 <script src="../analytics.js"></script>
@@ -15,11 +15,16 @@
   .method { columns: 3 320px; column-gap: 36px; }
   .method p { break-inside: avoid; }
   input[type=search] { width: min(100%, 36ch); }
-  #topic-status.error, #books-status.error { color: var(--link); font-weight: 700; }
+  [hidden] { display: none !important; }
   #status { min-height: 1.6em; color: var(--ink); }
-  #status.error { color: var(--link); font-weight: 700; }
+  #status.error, #map-status.error { color: var(--link); font-weight: 700; }
+  #picker { margin-top: 12px; }
+  #picker p { margin: 0 0 4px; }
+  #picker .controls { margin: 6px 0 0; gap: 6px 10px; }
+  .pick { font-weight: 700; color: var(--ink); }
+  #picker a[aria-current="page"] { color: var(--ink); font-weight: 700; text-decoration: none; }
   .scroller { overflow-x: auto; border-radius: 4px; }
-  #map, .topic-map { width: 100%; min-width: 720px; height: auto; display: block; background: var(--panel); }
+  #map { width: 100%; min-width: 720px; height: auto; display: block; background: var(--panel); }
   svg a:focus-visible circle { stroke: var(--title); stroke-width: 4; }
   .link { stroke: var(--muted); stroke-width: 1; opacity: 0.3; }
   .link.lit { stroke: var(--link); stroke-width: 2.5; opacity: 1; }
@@ -48,138 +53,130 @@
   <header>
     <div>
       <h1 id="title">Fieldmap</h1>
-      <p class="tag">What the field holds, and which parts of it you haven't read yet.</p>
-      <p id="fields" class="meta"></p>
+      <p class="tag" id="tag"></p>
+      <nav id="picker" aria-label="Maps">
+        <p class="meta"><span class="pick">Fields:</span> <span id="field-links"></span></p>
+        <p class="meta"><span class="pick">Books:</span> <span id="book-links"><a
+          href="?books=science_fiction">science fiction</a> · <a href="?books=picture_books">picture books</a></span></p>
+        <form class="controls" method="get">
+          <label for="topic">A topic or a DOI</label>
+          <input id="topic" type="search" name="topic" autocomplete="off">
+          <button type="submit">Map it</button>
+        </form>
+        <form class="controls" method="get">
+          <label for="books-subject">Books on a subject</label>
+          <input id="books-subject" type="search" name="books" autocomplete="off">
+          <button type="submit">Map them</button>
+        </form>
+      </nav>
     </div>
   </header>
 
   <main>
     <section class="stage" aria-label="The map">
-      <figure>
-        <div class="scroller" tabindex="0" role="region" aria-label="Map of subfields, scrolls sideways on a narrow screen">
+      <p id="map-status" role="status" aria-live="polite"></p>
+      <figure id="figure">
+        <div class="scroller" tabindex="0" role="region" aria-label="The map, scrolls sideways on a narrow screen">
           <svg id="map" role="group" aria-labelledby="map-caption"></svg>
         </div>
         <figcaption id="map-caption">
-          Each circle is a subfield, sized by its number of papers. Circles close together share
-          words and citations, and a line joins each subfield to the three it cites and is cited by
-          most. Point at or tab to a circle to light up its three; select it to see it below.
+          <span id="caption"></span>
           <br>
-          <span class="key"><i>Italic name:</i> soft, found again in at most half the reruns</span>
+          <span class="key" data-for="field"><i>Italic name:</i> soft, found again in at most half the reruns</span>
           <span id="key" hidden>
             <span class="key"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="var(--link)"/></svg>Filled, with a count: you have read it</span>
             <span class="key"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="4 3"/></svg>Hollow, dashed: a gap</span>
           </span>
         </figcaption>
       </figure>
-
     </section>
 
     <div class="support">
-      <section>
-        <h2>Find the gaps</h2>
-        <p>It’s hard to spot a gap in your reading when you’ve never heard of the subfield. This map is built from the papers themselves, so what you’ve never read shows up.</p>
-        <p id="scope" class="meta"></p>
-      </section>
-      <section>
-        <h2>Lay your reading on it</h2>
-        <div class="controls">
-          <button id="sample" type="button" disabled>Try a sample reading list</button>
-          <label for="bibtex">Or load a BibTeX file</label>
-          <input id="bibtex" type="file" accept=".bib,.bibtex,.txt,text/plain" disabled>
+      <section id="about-section">
+        <h2 id="about-head">Find the gaps</h2>
+        <div>
+          <p id="about"></p>
+          <p id="scope" class="meta"></p>
         </div>
-        <p id="status" role="status" aria-live="polite"></p>
-        <p class="meta">Zotero, Mendeley and most reference managers export BibTeX. The file stays in your browser. Only the DOIs of papers that aren’t on the map are sent, to OpenAlex, to look up what they cite.</p>
+      </section>
+      <section data-for="field books">
+        <h2>Lay your reading on it</h2>
+        <div>
+          <div class="controls">
+            <button id="sample" type="button" disabled>Try a sample reading list</button>
+            <label for="reading" id="reading-label">Or load a file</label>
+            <input id="reading" type="file" disabled>
+          </div>
+          <p id="status" role="status" aria-live="polite"></p>
+          <p class="meta" id="reading-note"></p>
+        </div>
       </section>
     </div>
 
-    <section>
-      <h2>Any topic</h2>
-      <div>
-        <p>For a topic in any field, type it, or a paper's DOI, and OpenAlex gives its reading path:
-          reviews to start with, a reading order, its most-cited papers and its new ones. Its works
-          are grouped by the papers they cite, on a small map with a reading order for each group.</p>
-        <form id="topic-form" class="controls">
-          <label for="topic">A topic or a DOI</label>
-          <input id="topic" type="search" name="topic" autocomplete="off">
-          <button type="submit">Build a reading path</button>
-        </form>
-        <p class="meta">Your browser asks OpenAlex directly, on the free credits it gives your
-          connection each day, and a reading path says how many it used.</p>
-        <p id="topic-status" role="status" aria-live="polite"></p>
-        <div id="topic-path"></div>
-      </div>
+    <section data-for="topic">
+      <h2>Its reading path</h2>
+      <div id="topic-path"></div>
     </section>
 
-    <section id="books">
-      <h2>Books on a subject</h2>
-      <div>
-        <p>Books are grouped the same way, by the subjects Open Library gives them rather than by
-          what they cite: the 200 books under a subject with the most editions, on a small map of
-          their groups, with each group's most-published books.
-          Try <a href="?books=science_fiction#books">science fiction</a> or
-          <a href="?books=picture_books#books">picture books</a>.</p>
-        <form id="books-form" class="controls">
-          <label for="books-subject">An Open Library subject</label>
-          <input id="books-subject" type="search" name="books" autocomplete="off">
-          <button type="submit">Group its books</button>
-        </form>
-        <p id="books-status" role="status" aria-live="polite"></p>
-        <div id="books-path"></div>
-      </div>
-    </section>
-
-    <section>
-      <h2>The subfields</h2>
+    <section id="lists-section">
+      <h2 id="lists-head">The subfields</h2>
       <div id="lists"></div>
     </section>
 
     <section>
       <h2>How it’s made</h2>
       <details>
-        <summary>Where the papers come from, how they are grouped, and what each list means</summary>
+        <summary>Where the map comes from, how it is grouped, and what each list means</summary>
         <div class="method">
-        <p><span id="source"></span> Papers are
+        <p data-for="field"><span id="source"></span> Papers are
           grouped by the words in their titles and abstracts and by the papers they cite. Each
           group is named by the words that set it apart, so the names are rough. A paper without an
           abstract is placed afterwards, by the papers it cites and failing that by its title.</p>
-        <p>A paper in your file is matched by its DOI when it's on the map. Otherwise it's placed by
+        <p data-for="field">A paper in your file is matched by its DOI when it's on the map. Otherwise it's placed by
           the papers it cites, looked up on OpenAlex, and failing that by its title words. Both are
           rough. <span id="note-placement"></span></p>
-        <p>Each subfield says how many of four reruns found it again. A rerun clusters the same
+        <p data-for="field">Each subfield says how many of four reruns found it again. A rerun clusters the same
           papers from a different random start, and finds a subfield again when one of its groups
           shares at least half of the papers in either. A subfield found again in at most half the
           reruns is soft: its edges depend on the start more than on the papers.</p>
-        <p>Each subfield names its five most frequent authors, institutions and funders on its
+        <p data-for="field">Each subfield names its five most frequent authors, institutions and funders on its
           papers from the map's last five years, as OpenAlex records them. <span id="note-who"></span></p>
-        <p>Each subfield lists the map's journals its papers appeared in, most first. For each
+        <p data-for="field">Each subfield lists the map's journals its papers appeared in, most first. For each
           journal, OpenAlex gives its fee for the latest year it has, whether it's fully open access
           and whether it's in MEDLINE. For a journal that isn't fully open access, the fee is the
           price of making one article open. The Directory of Open Access Journals gives a listed
           journal's licences and whether it waives the fee; for a journal it doesn't list, neither is
           known here. Fees change every year, so each list says the day it was fetched, and each
           fact links to where it came from.</p>
-        <p>A subfield's nearest are the three whose papers it cites and is cited by most, scaled by
+        <p data-for="field">A subfield's nearest are the three whose papers it cites and is cited by most, scaled by
           the two subfields' sizes so that two large ones are not near just for being large.</p>
-        <p>Each subfield's reading order is the ten of its papers that its own papers cite most,
+        <p data-for="field">Each subfield's reading order is the ten of its papers that its own papers cite most,
           each placed after the ones of the ten it cites, the most cited first otherwise. Its new
           papers, and its reviews from any journal, are asked of OpenAlex when their list is opened:
           the newest works, and the most-cited reviews, citing the five works the subfield cites most
           tellingly, kept when they place in the subfield by what they cite.</p>
-        <p>A topic's reading path comes from one page of OpenAlex's search for it, or from a paper and
-          the works citing it. Its reading order is the ten works those cite most, ordered the same
+        <p data-for="topic">A topic's map comes from one page of OpenAlex's search for it, or from a paper and
+          the works citing it, which your browser asks OpenAlex for, on the free credits it gives your
+          connection each day. Its reading order is the ten works those cite most, ordered the same
           way. Its reviews are those a topic's search found, then any other review it holds or that cites
           at least two of the five works it cites most, and its new papers are the works from the last twelve months citing
           at least two of those five. Either list puts the works citing more of the five first.</p>
-        <p>A topic's groups are the communities its works form when two works are linked by the papers
+        <p data-for="topic">A topic's groups are the communities its works form when two works are linked by the papers
           they both cite, each weighted by how few of the works cite it; Louvain's method finds them.
           A group is shown when it holds five works or more, at most eight. Each is named by the title
           words that set it apart, and its reading order is the ten works its own works cite most.</p>
-        <p>A subject's books are the 200 Open Library files under it with the most editions. They are
-          grouped the same way, with each book's Open Library subjects in place of the papers it
-          cites, and a cataloguer's tag such as a reading level left out. Each group is named by the
-          subjects that set it apart and lists its books with the most editions.</p>
-        <p>The groups come from k-means on each paper's words and citations, set to <span id="groups"></span> groups.
-          Every step and setting is in the <a href="https://github.com/iguigova/fieldmap/blob/main/docs/method.md#method">method</a>.
+        <p data-for="books">A subject's books are the 200 Open Library files under it with the most editions, which
+          your browser asks Open Library for. Two books are linked by the subjects they share, each
+          weighted by how few of the books carry it, and Louvain's method finds the communities they
+          form. A group is shown when it holds five books or more, at most eight. A cataloguer's tag
+          such as a reading level is left out, and a bookshop's shelf heading such as “Fiction,
+          horror” counts as its last part, “horror”. Each group is named by the subjects that set it
+          apart and lists its books with the most editions.</p>
+        <p data-for="books">A book in your file is on the map when its Open Library work, or its title and author, is one
+          of the map's books. Otherwise it's placed in the group whose subjects its own share most:
+          Open Library's export lists a book's subjects, and for a Goodreads export they're looked up
+          on Open Library by ISBN. A book with neither isn't placed.</p>
+        <p><span data-for="field">The groups come from k-means on each paper's words and citations, set to <span id="groups"></span> groups. </span>Every step and setting is in the <a href="https://github.com/iguigova/fieldmap/blob/main/docs/method.md#method">method</a>.
           The code was written with Claude, an AI assistant.</p>
         </div>
       </details>
@@ -188,11 +185,13 @@
     <section>
       <h2>Edges</h2>
       <div class="captions">
-        <div><h3>Its journals only</h3><p>A map holds its field’s journals, from 2015 to 2025. A subfield that publishes mostly elsewhere looks smaller than it is, and an older classic isn’t in a reading order.</p></div>
-        <div><h3>Soft edges</h3><p>The number of subfields is set by hand, and a soft subfield’s edges depend on chance.</p></div>
-        <div><h3>Citing isn’t agreeing</h3><p>Citations tell which works build on a topic, not whether they’re about it.</p></div>
-        <div><h3>Subjects, not contents</h3><p>A books map groups by the subjects Open Library gives each book, which mix themes with formats and languages.</p></div>
-        <div><h3>A field, not a paper</h3><p>It doesn’t follow the citations to one paper. Semantic Scholar’s alerts do that.</p></div>
+        <div data-for="field"><h3>Its journals only</h3><p>A map holds its field’s journals, from 2015 to 2025. A subfield that publishes mostly elsewhere looks smaller than it is, and an older classic isn’t in a reading order.</p></div>
+        <div data-for="field"><h3>Soft edges</h3><p>The number of subfields is set by hand, and a soft subfield’s edges depend on chance.</p></div>
+        <div data-for="topic"><h3>One page of a search</h3><p>A topic’s map is read from the 200 works its search ranks first, a sample of the topic rather than all of it.</p></div>
+        <div data-for="field topic"><h3>Citing isn’t agreeing</h3><p>Citations tell which works build on a topic, not whether they’re about it.</p></div>
+        <div data-for="books"><h3>Subjects, not contents</h3><p>A books map groups by the subjects Open Library gives each book, which mix themes with formats and languages.</p></div>
+        <div data-for="books"><h3>The most-published only</h3><p>A books map holds the 200 books under a subject with the most editions, so a new or rarely printed book isn’t on it.</p></div>
+        <div data-for="field"><h3>A field, not a paper</h3><p>It doesn’t follow the citations to one paper. Semantic Scholar’s alerts do that.</p></div>
       </div>
     </section>
   </main>
@@ -206,21 +205,17 @@
 <script type="module">
 import {
   FIELDS_URL, HEIGHT, WIDTH, afterText, candidates, citations, citedCounts, citersUrl, citingReviews, coreWorks,
-  entries, feeText, foundations, layout, licenceText, links, mapUrl, mostCited, newPapers, newPapersUrl, newSince,
-  noReviewsText, ordered, otherFields, paperUrl, place, placementText, readMap, recordsUrl, recurrence, refusal, reviewsUrl, sample,
+  entries, feeText, foundations, layout, licenceText, links, mapAsked, mostCited, newPapers, newPapersUrl, newSince,
+  noReviewsText, ordered, paperUrl, place, placementText, readMap, recordsUrl, recurrence, refusal, reviewsUrl, sample,
   searchUrl, shortId, soft, spend, spentText, steps, tally, toLookUp, topicAsk, topicCore, topicMap, topicNew,
-  topicReviews, topicSearch, venues, waiverText, yearBefore, NOTHING_SPENT,
-  bookMap, booksSearch, booksUrl, subjectKey, subjectName, topBooks,
+  topicReviews, venues, waiverText, yearBefore, NOTHING_SPENT,
+  bookMap, bookSample, booksUrl, isbnLookup, isbnsToLookUp, placeBook, readingLog, shelfOf, subjectName, topBooks,
 } from './fieldmap.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
-const WAYS = {
-  doi: 'matched by DOI', citations: 'placed by citations', title: 'placed by title words', none: 'not placed',
-};
+let view = null;
 let fieldMap = null;
-let discs = null;
 let latest = 0;
-let asked = 0;
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, attrs = {}, text) => {
@@ -244,14 +239,18 @@ const getJson = async (url, heard = () => {}) => {
 };
 const today = () => new Date().toISOString().slice(0, 10);
 const yours = (n) => (n ? `${n} of yours` : 'a gap: none of yours');
+const counted = (one, many) => (n) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
+const papersOf = counted('paper', 'papers');
+const worksOf = counted('work', 'works');
+const booksOf = counted('book', 'books');
 const stability = (c) => recurrence(fieldMap, c) + (soft(fieldMap, c) ? ', soft' : '');
 
 // ---- The map -------------------------------------------------------------
 
 const bubble = ({ c, short, x, y, r }, counts) => {
   const n = counts?.[c.id] ?? 0;
-  const words = `${c.name.slice(0, 3).join(', ')}: ${c.size} papers, ${stability(c)}` + (counts ? `, ${yours(n)}` : '');
-  const classes = [counts ? (n ? 'read' : 'gap') : '', soft(fieldMap, c) ? 'soft' : ''].join(' ').trim();
+  const words = view.words(c) + (counts ? `, ${yours(n)}` : '');
+  const classes = [counts ? (n ? 'read' : 'gap') : '', view.soft(c) ? 'soft' : ''].join(' ').trim();
   const link = svgEl('a', { href: `#c${c.id}`, class: classes, 'aria-label': words });
   link.append(svgEl('title', {}, words), svgEl('circle', { class: 'bubble', cx: x, cy: y, r }));
   if (n) link.append(svgEl('text', { class: 'count', x, y: y + 4, 'text-anchor': 'middle' }, n));
@@ -266,21 +265,21 @@ const line = (byId, { a, b }) => svgEl('line', {
   x1: byId.get(a).x, y1: byId.get(a).y, x2: byId.get(b).x, y2: byId.get(b).y,
 });
 
-// A map's lines are looked up in that map's own svg: a topic's map numbers its groups from 0 too.
-const light = (svg, c, on) => c.near.forEach((n) =>
-  svg.querySelector(`.link[data-pair="${pair(c.id, n.id)}"]`).classList.toggle('lit', on));
+const light = (c, on) => c.near.forEach((n) =>
+  $('map').querySelector(`.link[data-pair="${pair(c.id, n.id)}"]`).classList.toggle('lit', on));
 
-const lighting = (svg, link, c) => {
-  ['mouseenter', 'focus'].forEach((e) => link.addEventListener(e, () => light(svg, c, true)));
-  ['mouseleave', 'blur'].forEach((e) => link.addEventListener(e, () => light(svg, c, false)));
+const lighting = (link, c) => {
+  ['mouseenter', 'focus'].forEach((e) => link.addEventListener(e, () => light(c, true)));
+  ['mouseleave', 'blur'].forEach((e) => link.addEventListener(e, () => light(c, false)));
   return link;
 };
 
 const drawMap = (counts) => {
+  const discs = layout(view.clusters);
   const byId = new Map(discs.map((d) => [d.c.id, d]));
   const lines = svgEl('g', { 'aria-hidden': 'true' });
-  lines.append(...links(fieldMap.clusters).map((pair) => line(byId, pair)));
-  $('map').replaceChildren(lines, ...discs.map((d) => lighting($('map'), bubble(d, counts), d.c)));
+  lines.append(...links(view.clusters).map((p) => line(byId, p)));
+  $('map').replaceChildren(lines, ...discs.map((d) => lighting(bubble(d, counts), d.c)));
   $('key').hidden = !counts;
 };
 
@@ -308,8 +307,6 @@ const listOf = (items, item) => {
 
 const listOr = (items, item, none) => (items.length ? listOf(items, item) : el('p', { class: 'meta' }, none));
 
-const reviews = (cluster) => listOr(cluster.reviews, starter, noReviewsText(fieldMap));
-
 const step = (whose) => (p) => {
   const li = el('li');
   const builds = afterText(p.after);
@@ -317,9 +314,6 @@ const step = (whose) => (p) => {
     ` (${p.year}, cited by ${papersOf(p.inside)} ${whose}${builds ? `; ${builds}` : ''})`));
   return li;
 };
-
-const reading = (cluster) =>
-  listOr(cluster.reading, step('of this subfield'), "None of this subfield's papers cites another of them.");
 
 const fresh = (p) => {
   const li = el('li');
@@ -345,6 +339,47 @@ const asking = (summary, load, ...before) => {
   return details;
 };
 
+const nameOf = (id) => view.clusters.find((c) => c.id === id).name.slice(0, 3).join(view.join);
+
+// A card's name, its size and the reader's count, and its nearest groups.
+const head = (c, n, size, near) => {
+  const meta = el('div', { class: 'meta' }, size);
+  if (n !== undefined) meta.append(el('span', { class: 'mark' }, ` · ${yours(n)}`));
+  const nearest = el('div', { class: 'meta' }, view.near);
+  c.near.forEach((m, i) => nearest.append(i ? '; ' : '', el('a', { href: `#c${m.id}` }, nameOf(m.id)), near(m)));
+  return [el('div', { class: 'name' }, c.name.join(view.join)), meta, ...(c.near.length ? [nearest] : [])];
+};
+
+const cardOf = (c, ...content) => {
+  const li = el('li', { id: `c${c.id}` });
+  li.append(...content);
+  return li;
+};
+
+const drawLists = (counts) => {
+  const bySize = [...view.clusters].sort((a, b) => b.size - a.size);
+  const group = (heading, clusters) => {
+    const wrap = el('div');
+    const list = el('ol', { class: 'subfields' });
+    list.append(...clusters.map((c) => view.card(c, counts ? (counts[c.id] ?? 0) : undefined)));
+    wrap.append(el('h3', {}, heading), list);
+    return wrap;
+  };
+  if (!counts) {
+    $('lists').replaceChildren(group(`All ${bySize.length} ${view.noun}, largest first`, bySize));
+    return;
+  }
+  const gaps = bySize.filter((c) => !counts[c.id]);
+  const read = bySize.filter((c) => counts[c.id]).sort((a, b) => counts[b.id] - counts[a.id]);
+  $('lists').replaceChildren(
+    group(`Gaps: ${gaps.length} ${view.noun} with none of your ${view.items}`, gaps),
+    group(`Read: ${read.length} ${view.noun} with your ${view.items}`, read));
+};
+
+const draw = (counts) => { drawMap(counts); drawLists(counts); };
+
+// ---- A field's subfields ---------------------------------------------------
+
 const newList = (cluster) => asking(`New papers citing it, since ${newSince(fieldMap)}`, async () => listOr(
   newPapers(fieldMap, cluster, (await getJson(newPapersUrl(coreWorks(cluster), newSince(fieldMap), today()))).results),
   fresh, 'OpenAlex has no new paper that places in this subfield.'));
@@ -352,22 +387,12 @@ const newList = (cluster) => asking(`New papers citing it, since ${newSince(fiel
 const reviewList = (cluster) => asking('Reviews to start with', async () => listOr(
   citingReviews(fieldMap, cluster, (await getJson(reviewsUrl(coreWorks(cluster)))).results),
   starter, 'OpenAlex has no other review that places in this subfield.'),
-el('h4', {}, "In the map's journals"), reviews(cluster), el('h4', {}, 'In any journal, citing its core works'));
-
-const papersOf = (n) => `${n} ${n === 1 ? 'paper' : 'papers'}`;
+el('h4', {}, "In the map's journals"), listOr(cluster.reviews, starter, noReviewsText(fieldMap)),
+el('h4', {}, 'In any journal, citing its core works'));
 
 const credited = (e) => el('li', {}, `${e.name} (${papersOf(e.papers)})`);
 
-const whoList = (heading, entries) => [el('h4', {}, heading), listOf(entries, credited)];
-
-const shortTitle = (id) => fieldMap.clusters.find((c) => c.id === id).name.slice(0, 3).join(', ');
-
-const nearest = (cluster) => {
-  const line = el('div', { class: 'meta' }, 'Nearest by citation: ');
-  cluster.near.forEach((n, i) => line.append(i ? '; ' : '', el('a', { href: `#c${n.id}` }, shortTitle(n.id)),
-    ` (${n.cites} citations between them)`));
-  return line;
-};
+const whoList = (heading, people) => [el('h4', {}, heading), listOf(people, credited)];
 
 const linked = (href, text) => (href ? el('a', { href }, text) : text);
 
@@ -386,95 +411,73 @@ const venue = (j) => {
   return li;
 };
 
-const card = (cluster, n) => {
-  const li = el('li', { id: `c${cluster.id}` });
-  const meta = el('div', { class: 'meta' }, `${cluster.size} papers · ${stability(cluster)}`);
-  if (n !== undefined) meta.append(el('span', { class: 'mark' }, ` · ${yours(n)}`));
+const subfieldCard = (cluster, n) => {
   const years = `${fieldMap.active_since}–${fieldMap.scope.years[1]}`;
-  li.append(
-    el('div', { class: 'name' }, cluster.name.join(', ')), meta, nearest(cluster),
+  return cardOf(cluster,
+    ...head(cluster, n, `${papersOf(cluster.size)} · ${stability(cluster)}`, (m) => ` (${m.cites} citations between them)`),
     reviewList(cluster),
-    fold('Reading order', reading(cluster)),
+    fold('Reading order', listOr(cluster.reading, step('of this subfield'), "None of this subfield's papers cites another of them.")),
     fold('Most-cited papers to start with', listOf(cluster.starters, starter)),
     newList(cluster),
     fold(`Where it publishes, as of ${fieldMap.venues.fetched}`, listOf(venues(fieldMap, cluster), venue)),
     fold(`Who publishes here, ${years}`,
       ...whoList('Authors', cluster.who.authors), ...whoList('Institutions', cluster.who.institutions)),
     fold(`Who funds it, ${years}`, listOf(cluster.who.funders, credited)));
-  return li;
 };
 
-const group = (heading, clusters, counts) => {
-  const wrap = el('div');
-  const list = el('ol', { class: 'subfields' });
-  list.append(...clusters.map((c) => card(c, counts ? (counts[c.id] ?? 0) : undefined)));
-  wrap.append(el('h3', {}, heading), list);
-  return wrap;
+const WAYS = {
+  doi: 'matched by DOI', citations: 'placed by citations', title: 'placed by title words', none: 'not placed',
 };
 
-const drawLists = (counts) => {
-  const bySize = [...fieldMap.clusters].sort((a, b) => b.size - a.size);
-  if (!counts) {
-    $('lists').replaceChildren(group(`All ${bySize.length} subfields, largest first`, bySize));
-    return;
-  }
-  const gaps = bySize.filter((c) => !counts[c.id]);
-  const read = bySize.filter((c) => counts[c.id]).sort((a, b) => counts[b.id] - counts[a.id]);
-  $('lists').replaceChildren(
-    group(`Gaps: ${gaps.length} subfields with none of your papers`, gaps, counts),
-    group(`Read: ${read.length} subfields with your papers`, read, counts));
-};
-
-const draw = (counts) => { drawMap(counts); drawLists(counts); };
-
-// ---- Overlay -------------------------------------------------------------
-
-const say = (text, error = false) => {
-  $('status').className = error ? 'error' : '';
-  $('status').textContent = text;
-};
-
-const summary = (placed, unreached) => {
-  const how = (way) => placed.filter((p) => p.how === way).length;
-  const counts = tally(placed);
-  const gaps = fieldMap.clusters.filter((c) => !counts[c.id]).length;
-  const parts = Object.entries(WAYS).filter(([way]) => how(way)).map(([way, words]) => `${how(way)} ${words}`);
-  const missed = unreached ? ` OpenAlex could not be reached for ${unreached}, so those fell back to their title words.` : '';
-  return `${placed.length} papers read: ${parts.join(', ')}.${missed} ` +
-    `${gaps} of ${fieldMap.clusters.length} subfields are gaps.`;
-};
-
-// A file loaded while an earlier one is still being looked up replaces it.
-const overlay = async (found) => {
-  const run = ++latest;
-  if (!found.length) {
-    say('No BibTeX entries with a DOI or a title were found in that file. ' +
-        'Export your library as BibTeX (.bib) and try again.', true);
-    return;
-  }
+const placePapers = async (found) => {
   const dois = toLookUp(fieldMap, found);
   if (dois.length) say(`Looking up what ${dois.length} papers cite on OpenAlex…`);
   const { refs, unreached } = await citations(getJson, dois);
-  if (run !== latest) return;
-  const placed = found.map((e) => place(fieldMap, e, refs.get(e.doi)));
-  say(summary(placed, unreached.length));
-  draw(tally(placed));
+  return { placed: found.map((e) => place(fieldMap, e, refs.get(e.doi))), unreached: unreached.length };
 };
 
-$('bibtex').addEventListener('change', async (event) => {
-  const file = event.target.files[0];
-  if (file) overlay(entries(await file.text()));
-});
-$('sample').addEventListener('click', () => overlay(sample(fieldMap)));
-
-// ---- Any topic -------------------------------------------------------------
-
-const sayTopic = (text, error = false) => {
-  $('topic-status').className = error ? 'error' : '';
-  $('topic-status').textContent = text;
+const fieldView = (m, index) => {
+  fieldMap = readMap(m, index);
+  const field = m.scope.field;
+  $('source').textContent = `Every article from ${m.scope.journals.length} ${field} journals, from OpenAlex.`;
+  $('note-placement').textContent = placementText(m.placement);
+  $('note-who').textContent = m.scope.who_note;
+  $('groups').textContent = m.clusters.length;
+  const [first, last] = m.scope.years;
+  return {
+    kind: 'field', name: field, clusters: m.clusters, noun: 'subfields', items: 'papers', join: ', ',
+    near: 'Nearest by citation: ',
+    tag: "What the field holds, and which parts of it you haven't read yet.",
+    description: `A map of the subfields of ${field}, built from ${m.papers.toLocaleString()} papers, with your ` +
+      'reading list laid over it so the subfields you have not read show up.',
+    aboutHead: 'Find the gaps',
+    about: 'It’s hard to spot a gap in your reading when you’ve never heard of the subfield. This map is built ' +
+      'from the papers themselves, so what you’ve never read shows up.',
+    scope: `${papersOf(m.papers)} from ${m.scope.journals.length} journals, ${first}–${last}, grouped into ` +
+      `${m.clusters.length} subfields. Built ${m.scope.built}.`,
+    caption: 'Each circle is a subfield, sized by its number of papers. Circles close together share words and ' +
+      'citations, and a line joins each subfield to the three it cites and is cited by most. Point at or tab to ' +
+      'a circle to light up its three; select it to see it below.',
+    words: (c) => `${c.name.slice(0, 3).join(', ')}: ${papersOf(c.size)}, ${stability(c)}`,
+    soft: (c) => soft(fieldMap, c),
+    card: subfieldCard,
+    reading: {
+      label: 'Or load a BibTeX file', accept: '.bib,.bibtex,.txt,text/plain', read: entries,
+      note: 'Zotero, Mendeley and most reference managers export BibTeX. The file stays in your browser. Only the ' +
+        'DOIs of papers that aren’t on the map are sent, to OpenAlex, to look up what they cite.',
+      empty: 'No BibTeX entries with a DOI or a title were found in that file. Export your library as BibTeX ' +
+        '(.bib) and try again.',
+    },
+    sample: () => sample(fieldMap),
+    place: placePapers,
+    ways: WAYS,
+    unreached: (n) => `OpenAlex could not be reached for ${n}, so those fell back to their title words.`,
+  };
 };
 
-// The works a reading path is read from: a topic's search, ranked by how well
+// ---- A topic's groups, and its reading path ----------------------------------
+
+// The works a topic's map is read from: a topic's search, ranked by how well
 // each matches it, or a paper and its citers, which no search has ranked.
 const found = async (get, ask) => {
   if (ask.kind === 'topic') {
@@ -486,144 +489,57 @@ const found = async (get, ask) => {
   return { label: seed.title, works: [seed, ...(await get(citersUrl(shortId(seed.id)))).results], searched: [] };
 };
 
-const pathOf = async (get, works, since) => {
+const pathOf = async (get, works, since, stopWords) => {
   const counts = citedCounts(works);
   const core = topicCore(counts);
   if (!core.length) return { counts, core, records: [], citing: [], fresh: [], groups: [] };
-  const groups = topicMap(fieldMap.stopWords, works).map((g) => ({ ...g, counts: citedCounts(g.works) }));
-  const [records, citing, fresh, ...groupRecords] = await Promise.all([
+  const groups = topicMap(stopWords, works).map((g) => ({ ...g, counts: citedCounts(g.works) }));
+  const [records, citing, recent, ...groupRecords] = await Promise.all([
     recordsUrl(candidates(counts)), reviewsUrl(core), newPapersUrl(core, since, today()),
     ...groups.map((g) => recordsUrl(candidates(g.counts))),
   ].map(get));
   return {
-    counts, core, records: records.results, citing: citing.results, fresh: fresh.results,
+    counts, core, records: records.results, citing: citing.results, fresh: recent.results,
     groups: groups.map((g, k) => ({ ...g, records: groupRecords[k].results })),
   };
 };
 
-// ---- A topic's groups: a small map, and a card for each ------------------
+const part = (heading, content) => [el('h3', {}, heading), content];
 
-const worksOf = (n) => `${n} ${n === 1 ? 'work' : 'works'}`;
-
-const booksOf = (n) => `${n} ${n === 1 ? 'book' : 'books'}`;
-
-// What a small map holds: a topic's works, grouped by what they cite, or a
-// subject's books, grouped by the subjects they share.
-const TOPIC = {
-  prefix: 't', caption: 'topic-map-caption', count: worksOf, join: ', ',
-  label: "Map of the topic's groups, scrolls sideways on a narrow screen",
-  says: (grouped, found) => 'Each circle is a group of works that cite the same papers, sized by its number of ' +
-    'works. Circles close together cite alike, and a line joins each group to the three it cites most alike. ' +
-    `${grouped} of the ${worksOf(found)} found are in a group of five or more.`,
-  alike: 'Cites most alike: ',
-};
-const BOOKS = {
-  prefix: 'b', caption: 'books-map-caption', count: booksOf, join: '; ',
-  label: "Map of the subject's groups of books, scrolls sideways on a narrow screen",
-  says: (grouped, found) => 'Each circle is a group of books that share Open Library subjects, sized by its ' +
-    'number of books. Circles close together share alike, and a line joins each group to the three most alike. ' +
-    `${grouped} of the ${booksOf(found)} are in a group of five or more.`,
-  alike: 'Most alike: ',
-};
-
-const groupBubble = (kind) => ({ c, short, x, y, r }) => {
-  const words = `${c.name.slice(0, 3).join(kind.join)}: ${kind.count(c.size)}`;
-  const link = svgEl('a', { href: `#${kind.prefix}${c.id}`, 'aria-label': words });
-  link.append(svgEl('title', {}, words), svgEl('circle', { class: 'bubble', cx: x, cy: y, r }),
-    svgEl('text', { class: 'label', x, y: y + r + 15, 'text-anchor': 'middle' }, short));
-  return link;
-};
-
-const groupMap = (groups, found, kind) => {
-  const svg = svgEl('svg', { class: 'topic-map', role: 'group', 'aria-labelledby': kind.caption,
-    viewBox: `0 0 ${WIDTH} ${HEIGHT}` });
-  const discs = layout(groups);
-  const byId = new Map(discs.map((d) => [d.c.id, d]));
-  const lines = svgEl('g', { 'aria-hidden': 'true' });
-  lines.append(...links(groups).map((p) => line(byId, p)));
-  svg.append(lines, ...discs.map((d) => lighting(svg, groupBubble(kind)(d), d.c)));
-  const scroller = el('div', { class: 'scroller', tabindex: '0', role: 'region', 'aria-label': kind.label });
-  scroller.append(svg);
-  const figure = el('figure');
-  const grouped = groups.reduce((n, g) => n + g.size, 0);
-  figure.append(scroller, el('figcaption', { id: kind.caption }, kind.says(grouped, found)));
-  return figure;
-};
-
-const alikeGroups = (groups, g, kind) => {
-  const line = el('div', { class: 'meta' }, kind.alike);
-  g.near.forEach((n, i) => line.append(i ? '; ' : '',
-    el('a', { href: `#${kind.prefix}${n.id}` }, groups[n.id].name.slice(0, 3).join(kind.join))));
-  return line;
-};
-
-const groupHead = (groups, g, kind) => [el('div', { class: 'name' }, g.name.join(kind.join)),
-  el('div', { class: 'meta' }, kind.count(g.size)), ...(g.near.length ? [alikeGroups(groups, g, kind)] : [])];
-
-const groupCard = (groups) => (g) => {
-  const li = el('li', { id: `t${g.id}` });
-  li.append(...groupHead(groups, g, TOPIC),
-    fold('Reading order', listOr(steps(ordered(foundations(g.counts, g.records)), g.counts),
-      step('in this group'), 'None of its works cites another work.')),
-    fold('Most-cited works', listOf(mostCited(g.works), starter)));
-  return li;
-};
-
-const groupsPart = (groups, found) => {
-  if (!groups.length) return el('p', { class: 'meta' }, 'Its works share too few citations to form a group of five.');
-  const wrap = el('div');
-  const cards = el('ol', { class: 'subfields' });
-  cards.append(...groups.map(groupCard(groups)));
-  wrap.append(groupMap(groups, found, TOPIC), cards);
-  return wrap;
-};
-
-const part = (heading, content) => [el('h4', {}, heading), content];
-
-const drawPath = ({ label, works, searched }, path, since, cost) => $('topic-path').replaceChildren(
-  el('h3', {}, label),
-  el('p', { class: 'meta' }, `Read from ${papersOf(works.length)} OpenAlex found. ${cost}`.trim()),
+const drawPath = ({ works, searched }, path, since) => $('topic-path').replaceChildren(
   ...part('Reviews to start with', listOr(topicReviews(path.core, searched, [...works, ...path.citing]), starter, 'OpenAlex has no review on it.')),
   ...part('Reading order', listOr(steps(ordered(foundations(path.counts, path.records)), path.counts),
     step('found for it'), 'None of the works found cites another work.')),
   ...part('Most-cited papers', listOf(mostCited(works), starter)),
   ...part(`New papers, since ${since}`,
-    listOr(topicNew(path.core, path.fresh), fresh, 'OpenAlex has no new paper citing two of its core works.')),
-  ...part('Its groups, by the works they cite', groupsPart(path.groups, works.length)));
+    listOr(topicNew(path.core, path.fresh), fresh, 'OpenAlex has no new paper citing two of its core works.')));
 
-// A topic asked while an earlier one is still being read replaces it.
-const readTopic = async (text) => {
-  const run = ++asked;
-  const since = yearBefore(today());
-  let spent = NOTHING_SPENT;
-  const get = (url) => getJson(url, (headers) => { spent = spend(spent, headers); });
-  try {
-    const ask = topicAsk(text);
-    sayTopic('Asking OpenAlex…');
-    const source = await found(get, ask);
-    if (!source.works.length) throw new Error('OpenAlex found no works for it');
-    const path = await pathOf(get, source.works, since);
-    if (run !== asked) return;
-    sayTopic('');
-    drawPath(source, path, since, spentText(spent));
-  } catch (e) {
-    if (run === asked) sayTopic(`No reading path: ${e.message}.`, true);
-  }
-};
+const topicCard = (g, n) => cardOf(g, ...head(g, n, worksOf(g.size), () => ''),
+  fold('Reading order', listOr(steps(ordered(foundations(g.counts, g.records)), g.counts),
+    step('in this group'), 'None of its works cites another work.')),
+  fold('Most-cited works', listOf(mostCited(g.works), starter)));
 
-$('topic-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  const text = $('topic').value;
-  if (text.trim()) window.history.replaceState(null, '', topicSearch(window.location.search, text));
-  readTopic(text);
+const grouped = (groups) => groups.reduce((n, g) => n + g.size, 0);
+
+const topicView = (source, path, cost) => ({
+  kind: 'topic', name: source.label, clusters: path.groups, noun: 'groups', items: 'works', join: ', ',
+  near: 'Cites most alike: ',
+  tag: 'What the works on a topic hold, and where to start reading them.',
+  description: `A map of the works on ${source.label}, grouped by the papers they cite, with a reading path.`,
+  aboutHead: 'Where to start',
+  about: 'For a topic in any field, or a paper and the works citing it, OpenAlex gives the works, and the map ' +
+    'groups them by the papers they cite. Its reading path, below, says where to start.',
+  scope: `Read from ${worksOf(source.works.length)} OpenAlex found. ${cost}`.trim(),
+  caption: 'Each circle is a group of works that cite the same papers, sized by its number of works. Circles ' +
+    'close together cite alike, and a line joins each group to the three it cites most alike. ' +
+    `${grouped(path.groups)} of the ${worksOf(source.works.length)} found are in a group of five or more.`,
+  none: 'Its works share too few citations to form a group of five.',
+  words: (c) => `${c.name.slice(0, 3).join(', ')}: ${worksOf(c.size)}`,
+  soft: () => false,
+  card: topicCard,
 });
 
-// ---- A subject's books ----------------------------------------------------
-
-const sayBooks = (text, error = false) => {
-  $('books-status').className = error ? 'error' : '';
-  $('books-status').textContent = text;
-};
+// ---- A subject's books -----------------------------------------------------
 
 const book = (b) => {
   const li = el('li');
@@ -632,80 +548,174 @@ const book = (b) => {
   return li;
 };
 
-const bookCard = (groups) => (g) => {
-  const li = el('li', { id: `b${g.id}` });
-  li.append(...groupHead(groups, g, BOOKS), fold('Books with the most editions', listOf(topBooks(g.works), book)));
-  return li;
+const bookCard = (g, n) => cardOf(g, ...head(g, n, booksOf(g.size), () => ''),
+  fold('Books with the most editions', listOf(topBooks(g.works), book)));
+
+const BOOK_WAYS = { shelf: 'on the map', subjects: 'placed by their subjects', none: 'not placed' };
+
+const placeBooks = (shelf) => async (log) => {
+  const isbns = isbnsToLookUp(shelf, log);
+  if (isbns.length) say(`Looking up the subjects of ${isbns.length} ISBNs on Open Library…`);
+  const looked = await isbnLookup(getJson, isbns);
+  return { placed: log.map((e) => placeBook(shelf, e, looked.found)), unreached: looked.unreached.length };
 };
 
-const drawBooks = (key, books, groups) => {
-  const cards = el('ol', { class: 'subfields' });
-  cards.append(...groups.map(bookCard(groups)));
-  $('books-path').replaceChildren(el('h3', {}, subjectName(key)),
-    el('p', { class: 'meta' }, `The ${booksOf(books.length)} under it on Open Library with the most editions.`),
-    ...(groups.length ? [groupMap(groups, books.length, BOOKS), cards]
-      : [el('p', { class: 'meta' }, 'Its books share too few subjects to form a group of five.')]));
-};
-
-// A subject asked while an earlier one is still being read replaces it.
-let shelved = 0;
-const readBooks = async (text) => {
-  const run = ++shelved;
-  try {
-    const key = subjectKey(text);
-    window.history.replaceState(null, '', booksSearch(window.location.search, key));
-    sayBooks('Asking Open Library…');
-    const books = (await getJson(booksUrl(key))).docs;
-    if (!books.length) throw new Error(`Open Library has no books under the subject ${subjectName(key)}`);
-    if (run !== shelved) return;
-    sayBooks('');
-    drawBooks(key, books, bookMap(books));
-  } catch (e) {
-    if (run === shelved) sayBooks(`No groups: ${e.message}.`, true);
-  }
-};
-
-$('books-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  readBooks($('books-subject').value);
+const booksView = (key, books, groups) => ({
+  kind: 'books', name: subjectName(key), clusters: groups, noun: 'groups', items: 'books', join: '; ',
+  near: 'Most alike: ',
+  tag: "What the books on a subject hold, and which of them you haven't read yet.",
+  description: `A map of the books on ${subjectName(key)}, grouped by their Open Library subjects, with your ` +
+    'reading laid over it so the groups you have not read show up.',
+  aboutHead: 'Find the gaps',
+  about: 'It’s hard to spot a gap in your reading when you’ve never heard of the kind of book. This map is built ' +
+    'from the subjects Open Library gives the books, so what you’ve never read shows up.',
+  scope: `The ${booksOf(books.length)} on Open Library under ${subjectName(key)} with the most editions, ` +
+    `${grouped(groups)} of them in ${groups.length} groups.`,
+  caption: 'Each circle is a group of books that share Open Library subjects, sized by its number of books. ' +
+    'Circles close together share alike, and a line joins each group to the three most alike. Point at or tab ' +
+    'to a circle to light up its three; select it to see it below.',
+  none: 'Its books share too few subjects to form a group of five.',
+  words: (c) => `${c.name.slice(0, 3).join('; ')}: ${booksOf(c.size)}`,
+  soft: () => false,
+  card: bookCard,
+  reading: {
+    label: 'Or load a reading log', accept: '.csv,text/csv', read: readingLog,
+    note: 'Goodreads and Open Library each export your books as a CSV file; the books marked read are laid on. ' +
+      'The file stays in your browser. Only the ISBNs of read books that aren’t on the map are sent, to Open ' +
+      'Library, to look up their subjects.',
+    empty: 'No books marked read were found in that file. Export your books from Goodreads or Open Library as ' +
+      'CSV and try again.',
+  },
+  sample: () => bookSample(groups),
+  place: placeBooks(shelfOf(books, groups)),
+  ways: BOOK_WAYS,
+  unreached: (n) => `Open Library could not be reached for ${n} ISBNs, so those books were not placed.`,
 });
+
+// ---- Laying your reading on the map ------------------------------------------
+
+const say = (text, error = false) => {
+  $('status').className = error ? 'error' : '';
+  $('status').textContent = text;
+};
+
+const summary = (placed, unreached) => {
+  const how = (way) => placed.filter((p) => p.how === way).length;
+  const counts = tally(placed);
+  const gaps = view.clusters.filter((c) => !counts[c.id]).length;
+  const parts = Object.entries(view.ways).filter(([way]) => how(way)).map(([way, words]) => `${how(way)} ${words}`);
+  const missed = unreached ? ` ${view.unreached(unreached)}` : '';
+  return `${placed.length} ${view.items} read: ${parts.join(', ')}.${missed} ` +
+    `${gaps} of ${view.clusters.length} ${view.noun} are gaps.`;
+};
+
+// A file loaded while an earlier one is still being looked up replaces it.
+const overlay = async (read) => {
+  const run = ++latest;
+  if (!read.length) {
+    say(view.reading.empty, true);
+    return;
+  }
+  const { placed, unreached } = await view.place(read);
+  if (run !== latest) return;
+  say(summary(placed, unreached));
+  draw(tally(placed));
+};
+
+$('reading').addEventListener('change', async (event) => {
+  const file = event.target.files[0];
+  if (file) overlay(view.reading.read(await file.text()));
+});
+$('sample').addEventListener('click', () => overlay(view.sample()));
 
 // ---- Start ---------------------------------------------------------------
 
-const describe = (m) => {
-  const [first, last] = m.scope.years;
-  const field = m.scope.field;
-  document.title = `Fieldmap — ${field}`;
-  document.querySelector('meta[name="description"]').content =
-    `A map of the subfields of ${field}, built from ${m.papers.toLocaleString()} papers, with your reading list laid ` +
-    "over it so the subfields you have not read show up.";
-  $('title').textContent = `Fieldmap: ${field}`;
-  $('source').textContent = `Every article from ${m.scope.journals.length} ${field} journals, from OpenAlex.`;
-  $('note-placement').textContent = placementText(m.placement);
-  $('note-who').textContent = m.scope.who_note;
-  $('groups').textContent = m.clusters.length;
-  $('scope').textContent = `${m.papers.toLocaleString()} papers from ${m.scope.journals.length} journals, ` +
-    `${first}–${last}, grouped into ${m.clusters.length} subfields. Built ${m.scope.built}.`;
+const sayMap = (text, error = false) => {
+  $('map-status').className = error ? 'error' : '';
+  $('map-status').textContent = text;
 };
+
+// Each part of the page that fits some kinds of map shows on those alone.
+const showKind = (kind) => document.querySelectorAll('[data-for]').forEach((node) => {
+  node.hidden = !node.dataset.for.split(' ').includes(kind);
+});
+
+const linkMaps = (index, ask) => {
+  index.maps.forEach((f, i) => {
+    const link = el('a', { href: `?map=${f.slug}` }, f.name);
+    if (ask.url === `data/${f.slug}.json`) link.setAttribute('aria-current', 'page');
+    $('field-links').append(i ? ' · ' : '', link);
+  });
+  document.querySelectorAll('#book-links a').forEach((link) => {
+    if (link.getAttribute('href') === `?books=${ask.key}`) link.setAttribute('aria-current', 'page');
+  });
+};
+
+const show = (v) => {
+  view = v;
+  document.title = `Fieldmap — ${v.name}`;
+  document.querySelector('meta[name="description"]').content = v.description;
+  $('title').textContent = `Fieldmap: ${v.name}`;
+  $('tag').textContent = v.tag;
+  $('about-head').textContent = v.aboutHead;
+  $('about').textContent = v.about;
+  $('scope').textContent = v.scope;
+  $('caption').textContent = v.caption;
+  $('lists-head').textContent = v.kind === 'field' ? 'The subfields' : 'The groups';
+  const empty = !v.clusters.length;
+  $('figure').hidden = empty;
+  $('lists-section').hidden = empty;
+  sayMap(empty ? v.none : '');
+  if (v.reading && !empty) {
+    $('reading-label').textContent = v.reading.label;
+    $('reading').accept = v.reading.accept;
+    $('reading-note').textContent = v.reading.note;
+    $('sample').disabled = false;
+    $('reading').disabled = false;
+  }
+  if (!empty) draw(null);
+};
+
+const openField = async (ask, index) => show(fieldView(await getJson(ask.url), index));
+
+const openTopic = async (ask, index) => {
+  $('topic').value = ask.text;
+  const since = yearBefore(today());
+  let spent = NOTHING_SPENT;
+  const get = (url) => getJson(url, (headers) => { spent = spend(spent, headers); });
+  sayMap('Asking OpenAlex…');
+  const source = await found(get, topicAsk(ask.text));
+  if (!source.works.length) throw new Error('OpenAlex found no works for it');
+  const path = await pathOf(get, source.works, since, new Set(index.stop_words));
+  show(topicView(source, path, spentText(spent)));
+  drawPath(source, path, since);
+};
+
+const openBooks = async (ask) => {
+  $('books-subject').value = subjectName(ask.key);
+  if (window.location.search !== `?books=${ask.key}`) window.history.replaceState(null, '', `?books=${ask.key}`);
+  sayMap('Asking Open Library…');
+  const books = (await getJson(booksUrl(ask.key))).docs;
+  if (!books.length) throw new Error(`Open Library has no books under the subject ${subjectName(ask.key)}`);
+  show(booksView(ask.key, books, bookMap(books)));
+};
+
+const OPEN = { field: openField, topic: openTopic, books: openBooks };
 
 $('map').setAttribute('viewBox', `0 0 ${WIDTH} ${HEIGHT}`);
-const linkFields = (index) => {
-  const others = otherFields(index, fieldMap);
-  if (!others.length) return;
-  $('fields').append('Other fields: ');
-  others.forEach((f, i) => $('fields').append(i ? ' · ' : '', el('a', { href: `?map=${f.slug}` }, f.name)));
-};
-
-Promise.resolve(window.location.search).then((search) => Promise.all([getJson(mapUrl(search)), getJson(FIELDS_URL)]))
-  .then(([m, index]) => {
-    fieldMap = readMap(m); discs = layout(m.clusters); describe(m); linkFields(index); draw(null);
-    $('sample').disabled = false; $('bibtex').disabled = false;
-    const topic = new URLSearchParams(window.location.search).get('topic');
-    if (topic) { $('topic').value = topic; readTopic(topic); }
-    const books = new URLSearchParams(window.location.search).get('books');
-    if (books) { $('books-subject').value = books.replaceAll('_', ' '); readBooks(books); }
-  })
-  .catch((e) => say(`The map could not be loaded (${e.message}). Reload the page to try again.`, true));
+(async () => {
+  try {
+    const ask = mapAsked(window.location.search);
+    showKind(ask.kind);
+    const index = await getJson(FIELDS_URL);
+    linkMaps(index, ask);
+    await OPEN[ask.kind](ask, index);
+  } catch (e) {
+    showKind('none');
+    ['figure', 'lists-section', 'about-section'].forEach((id) => { $(id).hidden = true; });
+    sayMap(`No map: ${e.message}. Pick one above, or reload the page to try again.`, true);
+  }
+})();
 </script>
 </body>
 </html>

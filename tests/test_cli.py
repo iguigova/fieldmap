@@ -3,6 +3,7 @@ import json
 import pytest
 
 from fieldmap import cli, fields, scope
+from fieldmap.build import STOP_WORDS
 from tests.test_check import PASSING
 from tests.test_venues import HYBRID, OPEN
 
@@ -103,7 +104,10 @@ def test_build_writes_the_map_with_its_scope_and_venues(
     assert built["scope"]["who_note"].startswith("OpenAlex sometimes")
     assert built["venues"]["journals"]["S1"]["name"] == "Hybrid"
     index = json.loads((tmp_path / "fields.json").read_text())
-    assert index == [{"slug": "biostatistics", "name": "biostatistics"}]
+    assert index["maps"] == [
+        {"slug": "biostatistics", "name": "biostatistics"}
+    ]
+    assert index["stop_words"] == STOP_WORDS
 
 
 @pytest.mark.parametrize(

@@ -133,12 +133,21 @@ export const citations = async (getJson, dois) => {
 const DEFAULT_MAP = 'biostatistics';
 export const FIELDS_URL = 'data/fields.json';
 
-// The map a page address names, ?map=<name> for data/<name>.json, else the
-// default; a name is lowercase letters, digits and hyphens.
-export const mapUrl = (search) => {
-  const name = new URLSearchParams(search).get('map') ?? DEFAULT_MAP;
+// A field's map file; a name is lowercase letters, digits and hyphens.
+const mapUrl = (name) => {
   if (!/^[a-z0-9-]+$/.test(name)) throw new Error(`no map is named "${name}"`);
   return `data/${name}.json`;
+};
+
+// The one map a page address names: ?topic=<text>, else ?books=<subject>,
+// else ?map=<field>, else the default field.
+export const mapAsked = (search) => {
+  const params = new URLSearchParams(search);
+  const topic = params.get('topic')?.trim();
+  if (topic) return { kind: 'topic', text: topic };
+  const books = params.get('books');
+  if (books) return { kind: 'books', key: subjectKey(books) };
+  return { kind: 'field', url: mapUrl(params.get('map') ?? DEFAULT_MAP) };
 };
 
 // What a subfield's own reviews say when it has none: a map whose journals
@@ -147,9 +156,6 @@ export const noReviewsText = (fieldMap) => (fieldMap.reviews.fetched
   ? "None of the map's reviews cites mostly this subfield's work."
   : "The map's journals publish no papers OpenAlex types as reviews.");
 
-// Every built field but the one shown, for the page to link to.
-export const otherFields = (index, fieldMap) => index.filter((f) => f.slug !== fieldMap.scope.slug);
-
 const percent = (part, whole) => `${Math.round((100 * part) / whole)}%`;
 
 export const placementText = ({ held_back: held, by_citations: cited, by_title: titled }) =>
@@ -157,7 +163,8 @@ export const placementText = ({ held_back: held, by_citations: cited, by_title: 
   `subfields, citations picked the paper's own subfield ${percent(cited, held)} of the time, and title ` +
   `words ${percent(titled, held)}.`;
 
-export const readMap = (json) => ({ ...json, stopWords: new Set(json.stop_words) });
+// A field's map, with the words the index says every title is read without.
+export const readMap = (json, index) => ({ ...json, stopWords: new Set(index.stop_words) });
 
 export const titleTerms = (stopWords, title) => {
   const words = (title.toLowerCase().match(WORD) ?? []).filter((w) => LETTER.test(w) && !stopWords.has(w));
@@ -318,13 +325,6 @@ export const topicReviews = (core, searched, others) => {
 // A topic's new papers: those citing its core works, by how many, then newest.
 export const topicNew = (core, works) => onTopic(core, works).slice(0, SHOWN).map(dated);
 
-// The page address that names a topic, keeping the map it shows.
-export const topicSearch = (search, text) => {
-  const params = new URLSearchParams(search);
-  params.set('topic', text.trim());
-  return `?${params}`;
-};
-
 // New papers on a topic: those from the last twelve months.
 export const yearBefore = (day) => `${Number(day.slice(0, 4)) - 1}${day.slice(4)}`;
 
@@ -350,13 +350,21 @@ const unit = (weights) => {
 
 const cosine = (a, b) => total([...a].map(([k, x]) => x * (b.get(k) ?? 0)));
 
-// Each item's keys, weighted by how rare each is among the items, at unit
-// length. A key only one item holds links nothing, and one half or more hold
-// links nearly everything, so both are left out.
-export const rarityVectors = (sets) => {
+// Each key's weight, by how rare it is among the items. A key only one item
+// holds links nothing, and one half or more hold links nearly everything, so
+// both are left out.
+export const rarityWeights = (sets) => {
   const df = counted(sets.flat());
-  const shared = (r) => df.get(r) >= 2 && df.get(r) * 2 < sets.length;
-  return sets.map((keys) => unit(new Map(keys.filter(shared).map((r) => [r, Math.log(sets.length / df.get(r))]))));
+  return new Map([...df].filter(([, n]) => n >= 2 && n * 2 < sets.length).map(([k, n]) => [k, Math.log(sets.length / n)]));
+};
+
+// The keys' weights, at unit length, less any key without one.
+const weighed = (weights, keys) => unit(new Map(keys.filter((k) => weights.has(k)).map((k) => [k, weights.get(k)])));
+
+// Each item's keys, weighted by how rare each is among the items, at unit length.
+export const rarityVectors = (sets) => {
+  const weights = rarityWeights(sets);
+  return sets.map((keys) => weighed(weights, keys));
 };
 
 // Each work's citations, as rarity vectors.
@@ -538,7 +546,8 @@ const smallMap = (vectors, terms, works) => {
   const names = namesOf(terms, groups);
   const near = nearestGroups(alike);
   return groups.map((g, id) => ({
-    id, name: names[id].length ? names[id] : [`group ${id + 1}`], size: g.length, x: x[id], y: y[id], near: near[id], works: g.map((i) => works[i]),
+    id, name: names[id].length ? names[id] : [`group ${id + 1}`], size: g.length, x: x[id], y: y[id], near: near[id],
+    works: g.map((i) => works[i]), centre: centres[id],
   }));
 };
 
@@ -556,6 +565,16 @@ const BOOK_FIELDS = 'key,title,author_name,first_publish_year,edition_count,subj
 const MACHINE_TAG = /^[a-z_]+:|^reading level/;
 const SUBJECT_KEY = /^[a-z0-9_]+$/;
 const FICTION_SUFFIX = /, fiction$/;
+// A bookshop's shelf heading, "Fiction, science fiction, space opera", names
+// its book by its last part; "general" names nothing.
+const SHELF_HEAD = /^(?:juvenile )?fiction, /;
+const GENERAL = 'general';
+// A cataloguer's qualifier, "(fictitious character)", tells no group apart.
+const QUALIFIER = /\s*\([^()]*\)$/;
+// A sample reading list reads the three books with the most editions in each
+// of the larger half of the groups.
+const SAMPLE_BOOKS = 3;
+const ISBN_JUNK = /[="\s-]/g;
 
 // Open Library's key for a subject as a reader types it.
 export const subjectKey = (text) => {
@@ -564,29 +583,30 @@ export const subjectKey = (text) => {
   return key;
 };
 
-// The subject a page address names with ?books=, or null.
-export const booksAsked = (search) => {
-  const text = new URLSearchParams(search).get('books');
-  return text ? subjectKey(text) : null;
-};
-
-// The page address that names a subject's books, keeping the map it shows.
-export const booksSearch = (search, key) => {
-  const params = new URLSearchParams(search);
-  params.set('books', key);
-  return `?${params}`;
-};
-
 // The subject's books with the most editions.
 export const booksUrl = (key) =>
   `${OPEN_LIBRARY}/search.json?q=${encodeURIComponent(`subject_key:${key}`)}&fields=${BOOK_FIELDS}&sort=editions&limit=${BOOKS}`;
 
 export const subjectName = (key) => key.replaceAll('_', ' ');
 
+const shelfPart = (tag) => (SHELF_HEAD.test(tag)
+  ? tag.replace(SHELF_HEAD, '').split(', ').filter((p) => p !== GENERAL).at(-1) ?? '' : tag);
+
+// "Dent, Arthur" is "arthur dent", and "science fiction, american" is
+// "american science fiction".
+const unreversed = (tag) => {
+  const parts = tag.split(', ');
+  return parts.length === 2 ? `${parts[1]} ${parts[0]}` : tag;
+};
+
+const bookTag = (subject) =>
+  unreversed(shelfPart(subject.toLowerCase().trim().replace(FICTION_SUFFIX, '').replace(QUALIFIER, '')));
+
 // A book's subjects, lower case, once each, less the cataloguer's tags. A
-// heading's ", fiction" is dropped, so "bears, fiction" and "bears" are one.
-export const bookTags = (book) => [...new Set((book.subject ?? [])
-  .map((t) => t.toLowerCase().trim().replace(FICTION_SUFFIX, '')))].filter((t) => t && !MACHINE_TAG.test(t));
+// heading's ", fiction" and qualifier are dropped, so "bears, fiction" and
+// "bears" are one, and a shelf heading counts as its last part.
+export const bookTags = (book) => [...new Set((book.subject ?? []).map(bookTag))]
+  .filter((t) => t && !MACHINE_TAG.test(t));
 
 // Books' groups: books that share subjects, named by their most telling ones.
 export const bookMap = (books) => {
@@ -594,8 +614,10 @@ export const bookMap = (books) => {
   return smallMap(rarityVectors(tags), tags, books);
 };
 
+const byEditions = (books) => books.toSorted((a, b) => b.edition_count - a.edition_count);
+
 // A group's books with the most editions, as the page lists them.
-export const topBooks = (books) => books.toSorted((a, b) => b.edition_count - a.edition_count).slice(0, SHOWN)
+export const topBooks = (books) => byEditions(books).slice(0, SHOWN)
   .map((b) => ({
     title: b.title,
     url: `${OPEN_LIBRARY}${b.key}`,
@@ -603,6 +625,138 @@ export const topBooks = (books) => books.toSorted((a, b) => b.edition_count - a.
     year: b.first_publish_year ?? null,
     editions: b.edition_count,
   }));
+
+// ---- A reading log laid on a subject's books ----------------------------
+
+// A CSV file's rows, each a list of cells. A quoted cell may hold commas,
+// line breaks and doubled quotes; Goodreads writes an ISBN as ="0439023483",
+// which reads as a plain cell.
+const CSV_CELL = /(?:"((?:[^"]|"")*)"|([^,\r\n]*))(,|\r?\n|$)/g;
+
+export const csvRows = (text) => {
+  const rows = [];
+  let row = [];
+  for (const m of text.replace(/^\uFEFF/, '').matchAll(CSV_CELL)) {
+    row.push(m[1] === undefined ? m[2] : m[1].replaceAll('""', '"'));
+    if (m[3] !== ',') { rows.push(row); row = []; }
+  }
+  return rows.filter((r) => r.some(Boolean));
+};
+
+// The shelves a book counts as read on: Goodreads' "read" and Open
+// Library's "Already Read". A file with neither column counts every book.
+const SHELF_COLUMNS = ['Exclusive Shelf', 'Bookshelf'];
+const READ_SHELVES = new Set(['read', 'already read']);
+const LISTED = ' | ';
+
+const cellOf = (head, row) => (name) => (head.includes(name) ? row[head.indexOf(name)] ?? '' : '');
+
+const isRead = (head, cell) => {
+  const column = SHELF_COLUMNS.find((c) => head.includes(c));
+  return !column || READ_SHELVES.has(cell(column).trim().toLowerCase());
+};
+
+const logEntry = (cell) => ({
+  key: cell('Work ID') ? `/works/${cell('Work ID')}` : null,
+  title: cell('Title'),
+  author: (cell('Author') || cell('Authors')).split(LISTED)[0],
+  isbns: [cell('ISBN'), cell('ISBN13')].map((i) => i.replace(ISBN_JUNK, '')).filter(Boolean),
+  subjects: cell('Subjects').split(LISTED).filter(Boolean),
+});
+
+// The books read in a Goodreads or Open Library export: their Open Library
+// work, title, first author, ISBNs and subjects, as far as the file has them.
+export const readingLog = (text) => {
+  const [head, ...rows] = csvRows(text);
+  return rows.map((row) => ({ row, cell: cellOf(head, row) }))
+    .filter(({ cell }) => isRead(head, cell))
+    .map(({ cell }) => logEntry(cell)).filter((e) => e.title || e.key);
+};
+
+// Text in lower case, or none for no text.
+const lower = (text) => (text ?? '').toLowerCase(); // mutation: equivalent — both sides of every comparison pass through it, so a case or a stand-in for no text changed alike for both changes no match a real title or name makes
+
+// A title as two are compared: before any subtitle, its words one space apart.
+const titleKey = (title) => lower(title)
+  .split(/[:;(]/)[0]
+  .replace(/[^\p{L}\p{N}]+/gu, ' ') // mutation: equivalent — a separator changed alike for both titles changes no match
+  .trim();
+
+// A name's last word, in lower case.
+const surname = (name) => lower(name)
+  .trim()
+  .split(/\s+/) // mutation: equivalent — once trimmed, the empty piece between two spaces is never the last
+  .at(-1);
+
+// A subject's books as a reading log is laid on them: each book by its work
+// and its title, the group each grouped book is in, and each subject's weight.
+export const shelfOf = (books, groups) => ({
+  groups,
+  weights: rarityWeights(books.map(bookTags)),
+  byKey: new Map(books.map((b) => [b.key, b])),
+  byTitle: new Map(books.map((b) => [titleKey(b.title), b])),
+  home: new Map(groups.flatMap((g) => g.works.map((b) => [b.key, g.id]))),
+});
+
+// A book with the entry's title is the entry's when neither names an author
+// or they share a surname.
+const titled = (shelf, entry) => {
+  const book = shelf.byTitle.get(titleKey(entry.title));
+  const authors = book?.author_name ?? [];
+  return book && (!entry.author || !authors.length || authors.some((a) => surname(a) === surname(entry.author)))
+    ? book : undefined;
+};
+
+// The map's book an entry is, by its Open Library work, else its title.
+const onShelf = (shelf, entry) => shelf.byKey.get(entry.key) ?? (entry.title ? titled(shelf, entry) : undefined);
+
+// The group whose subjects a book's subjects share most, or null.
+const nearestGroup = (shelf, tags) => {
+  const v = weighed(shelf.weights, tags);
+  return shelf.groups.map((g) => ({ id: g.id, s: cosine(v, g.centre) }))
+    .reduce((a, b) => (b.s > a.s ? b : a), { id: null, s: 0 }).id;
+};
+
+// The ISBNs to look up: those of books off the map whose subjects the file
+// does not give.
+export const isbnsToLookUp = (shelf, entries) => [...new Set(entries
+  .filter((e) => !onShelf(shelf, e) && !e.subjects.length).flatMap((e) => e.isbns))];
+
+export const isbnUrl = (isbns) => `${OPEN_LIBRARY}/search.json?q=${encodeURIComponent(`isbn:(${isbns.join(' OR ')})`)}` +
+  `&fields=key,isbn,subject&limit=${LOOKUP_BATCH}`;
+
+// The work and subjects Open Library gives each ISBN, and the ISBNs it was
+// not reached for.
+export const isbnLookup = async (getJson, isbns) => {
+  const found = new Map();
+  const unreached = [];
+  for (const batch of batches(isbns)) {
+    try {
+      (await getJson(isbnUrl(batch))).docs.forEach((d) => (d.isbn ?? []) // mutation: equivalent — a doc without ISBNs names no asked one, whatever stands in for them
+        .filter((i) => batch.includes(i)).forEach((i) => found.set(i, d)));
+    } catch {
+      unreached.push(...batch);
+    }
+  }
+  return { found, unreached };
+};
+
+// A book in the log: on the map by its work or title, else placed by its
+// subjects, from the file or from its ISBN's lookup.
+export const placeBook = (shelf, entry, found) => {
+  const looked = entry.isbns.map((i) => found.get(i)).find(Boolean);
+  const book = onShelf(shelf, entry) ?? (looked && shelf.byKey.get(looked.key));
+  if (book && shelf.home.has(book.key)) return { cluster: shelf.home.get(book.key), how: 'shelf' };
+  const subjects = book?.subject ?? (entry.subjects.length ? entry.subjects : looked?.subject);
+  const cluster = nearestGroup(shelf, bookTags({ subject: subjects }));
+  return { cluster, how: cluster === null ? 'none' : 'subjects' };
+};
+
+// A sample reading log: the books with the most editions in the larger half
+// of the groups, so the smaller half show as gaps.
+export const bookSample = (groups) => groups.slice(0, Math.ceil(groups.length / 2))
+  .flatMap((g) => byEditions(g.works).slice(0, SAMPLE_BOOKS))
+  .map((b) => ({ key: b.key, title: b.title, author: '', isbns: [], subjects: [] }));
 
 // ---- Reading order, as the page words it --------------------------------
 

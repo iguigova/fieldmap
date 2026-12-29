@@ -8,7 +8,7 @@ from datetime import date
 from pathlib import Path
 
 from fieldmap import check, doaj, fields, openalex, scope, stability
-from fieldmap.build import DIMENSIONS, SEEDS, field_map, short_id
+from fieldmap.build import DIMENSIONS, SEEDS, STOP_WORDS, field_map, short_id
 from fieldmap.venues import venues
 
 DATA = Path("data")
@@ -59,11 +59,15 @@ def fetch_venues(field: fields.Field, out: Path) -> str:
     return f"{len(sources)} journals, {in_doaj} in DOAJ, written to {out}"
 
 
-# Every map built in the folder, for the page to offer.
-def index(folder: Path) -> list[dict]:
+# Every map built in the folder, for the page to offer, and the words every
+# map's titles are read without, which a topic's titles are read without too.
+def index(folder: Path) -> dict:
     maps = sorted(p for p in folder.glob("*.json") if p.name != INDEX.name)
     scopes = [json.loads(p.read_text())["scope"] for p in maps]
-    return [{"slug": s["slug"], "name": s["field"]} for s in scopes]
+    return {
+        "maps": [{"slug": s["slug"], "name": s["field"]} for s in scopes],
+        "stop_words": STOP_WORDS,
+    }
 
 
 def build(field: fields.Field, paths: dict[str, Path], out: Path) -> str:

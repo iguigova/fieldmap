@@ -615,7 +615,6 @@ def field_map(
             "papers": len(bare),
             "placed": len(kept),
         },
-        "stop_words": STOP_WORDS,
         "title_floor": floor,
         "reruns": reruns,
         "active_since": since,

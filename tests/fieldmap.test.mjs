@@ -4,16 +4,18 @@ import { test } from 'node:test';
 
 import {
   FIELDS_URL, HEIGHT, WIDTH, afterText, candidates, citations, citedCounts, citersUrl, citingReviews, cleanDoi, coreWorks, entries,
-  feeText, foundations, layout, licenceText, links, lookupUrl, mapUrl, mostCited, newPapers, newPapersUrl, newSince, noReviewsText, ordered,
+  feeText, foundations, layout, licenceText, links, lookupUrl, mapAsked, mostCited, newPapers, newPapersUrl, newSince, noReviewsText, ordered,
   coupling, couplingVectors, groupNames, groupsOf, mds, nearestGroups, pickName, topicMap,
-  otherFields, paperUrl, place, placedIn, placementText, readMap, recordsUrl, recurrence, refusal, reviewsUrl, sample, searchUrl, shortId, shortName,
-  soft, steps, tally, titleTerms, toLookUp, topicAsk, topicCore, topicNew, topicReviews, topicSearch, venues, waiverText, yearBefore,
+  paperUrl, place, placedIn, placementText, readMap, recordsUrl, recurrence, refusal, reviewsUrl, sample, searchUrl, shortId, shortName,
+  soft, steps, tally, titleTerms, toLookUp, topicAsk, topicCore, topicNew, topicReviews, venues, waiverText, yearBefore,
   NOTHING_SPENT, spend, spentText,
-  bookMap, bookTags, booksAsked, booksSearch, booksUrl, rarityVectors, subjectKey, subjectName, topBooks,
+  bookMap, bookSample, bookTags, booksUrl, csvRows, isbnLookup, isbnUrl, isbnsToLookUp, placeBook, rarityVectors, rarityWeights,
+  readingLog, shelfOf, subjectKey, subjectName, topBooks,
 } from '../fieldmap.js';
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 const SHIPPED = read('../data/biostatistics.json');
+const INDEX = read('../data/fields.json');
 const TITLE_TERMS = read('./title_terms.json');
 // Reading-order cases the pipeline's build.py passes too.
 const READING_CASES = read('./reading_cases.json');
@@ -24,7 +26,6 @@ const cluster = (id, name, terms, refs = {}, size = 10, x = 0.5, y = 0.5) => ({
   reviews: [{ title: 'known review', doi: '10.1/known', year: 2020, cites: 9 }],
 });
 const FIELD_MAP = readMap({
-  stop_words: ['a', 'of', 'model', 'data'],
   title_floor: 0.6,
   clusters: [
     cluster(0, ['missing', 'imputation'], { missing: 1, imputation: 0.8 }, { W1: 1, W2: 0.5 }, 30),
@@ -32,7 +33,7 @@ const FIELD_MAP = readMap({
   ],
   dois: { '10.1/abc': 1 },
   scope: { slug: 'biostatistics', years: [2015, 2025] },
-});
+}, { stop_words: ['a', 'of', 'model', 'data'] });
 
 test('a DOI is lowercased and loses its resolver', () => {
   assert.equal(cleanDoi('https://dx.doi.org/10.1/ABC'), '10.1/abc');
@@ -49,7 +50,7 @@ test('entries read braced, nested and quoted fields and skip empty ones', () => 
 });
 
 test('title terms are the terms the pipeline makes of the same title', () => {
-  const stopWords = new Set(SHIPPED.stop_words);
+  const stopWords = new Set(INDEX.stop_words);
   TITLE_TERMS.forEach(({ title, terms }) => assert.deepEqual(titleTerms(stopWords, title), terms));
 });
 
@@ -330,11 +331,6 @@ test("a topic's new papers cite two of its core works, those citing more first, 
   assert.equal(yearBefore('2026-11-17'), '2025-11-17');
 });
 
-test('a topic is named in the page address beside the map it shows', () => {
-  assert.equal(topicSearch('?map=epidemiology', ' missing data '), '?map=epidemiology&topic=missing+data');
-  assert.equal(topicSearch('?topic=old', 'new'), '?topic=new');
-});
-
 test('a reading-order entry names the earlier entries it builds on', () => {
   assert.equal(afterText([]), '');
   assert.equal(afterText([2]), 'builds on 2');
@@ -342,16 +338,19 @@ test('a reading-order entry names the earlier entries it builds on', () => {
   assert.equal(afterText([1, 3, 4]), 'builds on 1, 3 and 4');
 });
 
-test('a page address names the map it shows', () => {
-  assert.equal(mapUrl(''), 'data/biostatistics.json');
-  assert.equal(mapUrl('?map=ecology'), 'data/ecology.json');
-  assert.throws(() => mapUrl('?map=../x'), /no map is named "..\/x"/);
-  assert.throws(() => mapUrl('?map=ecology/../x'), /no map is named/);
+test('a page address names one map: a topic, else a subject, else a field', () => {
+  assert.deepEqual(mapAsked(''), { kind: 'field', url: 'data/biostatistics.json' });
+  assert.deepEqual(mapAsked('?map=ecology'), { kind: 'field', url: 'data/ecology.json' });
+  assert.throws(() => mapAsked('?map=../x'), /no map is named "..\/x"/);
+  assert.throws(() => mapAsked('?map=ecology/../x'), /no map is named/);
+  assert.deepEqual(mapAsked('?map=ecology&books=Picture+books'), { kind: 'books', key: 'picture_books' });
+  assert.deepEqual(mapAsked('?books=x&topic=+missing+data+'), { kind: 'topic', text: 'missing data' });
+  assert.deepEqual(mapAsked('?topic=+&map=ecology'), { kind: 'field', url: 'data/ecology.json' });
 });
 
-test('the page links every other built field', () => {
-  const index = [{ slug: 'biostatistics', name: 'biostatistics' }, { slug: 'ecology', name: 'ecology' }];
-  assert.deepEqual(otherFields(index, FIELD_MAP), [{ slug: 'ecology', name: 'ecology' }]);
+test('the index lists the built maps and the words every title is read without', () => {
+  assert.ok(INDEX.maps.some((m) => m.slug === 'biostatistics'));
+  assert.ok(readMap({ clusters: [] }, INDEX).stopWords.has('the'));
 });
 
 test("a subfield without reviews says whether the map's journals publish any", () => {
@@ -368,7 +367,7 @@ test('placement is stated as the share of held-back papers placed right', () => 
 });
 
 test('the page reads the field index the build writes beside the maps', () => {
-  assert.ok(read(`../${FIELDS_URL}`).some((f) => f.slug === SHIPPED.scope.slug));
+  assert.ok(read(`../${FIELDS_URL}`).maps.some((f) => f.slug === SHIPPED.scope.slug));
 });
 
 // ---- A topic's groups ----------------------------------------------------
@@ -575,16 +574,22 @@ test('a typed subject becomes the key Open Library files it under', () => {
   assert.throws(() => subjectKey('ficción'), /type a subject/);
 });
 
-test('the page address names a subject with books=, keeping the map', () => {
-  assert.equal(booksAsked('?map=ecology&books=Picture%20books'), 'picture_books');
-  assert.equal(booksAsked('?map=ecology'), null);
-  assert.equal(booksSearch('?map=ecology', 'science_fiction'), '?map=ecology&books=science_fiction');
+test("a subject's key reads as words", () => {
   assert.equal(subjectName('picture_books'), 'picture books');
 });
 
 test("a subject's books are asked of Open Library by most editions, 200 of them", () => {
   assert.equal(booksUrl('science_fiction'), 'https://openlibrary.org/search.json?q=subject_key%3Ascience_fiction' +
     '&fields=key,title,author_name,first_publish_year,edition_count,subject&sort=editions&limit=200');
+});
+
+test("a shelf heading counts as its last part, and a qualifier and a reversed name are undone", () => {
+  assert.deepEqual(bookTags({ subject: ['Fiction, Science Fiction, Space Opera', 'FICTION / x', 'Fiction, humorous, general',
+    'Fiction, general', 'Juvenile Fiction, Animals, Bears', 'Dent, Arthur (Fictitious character)',
+    'Arthur Dent (Fictitious character)', 'Science fiction, American', 'Mars (Planet), fiction', 'Robots(Machines)',
+    'Mars (Planet) exploration'] }),
+  ['space opera', 'fiction / x', 'humorous', 'bears', 'arthur dent', 'american science fiction', 'mars', 'robots',
+    'mars (planet) exploration']);
 });
 
 test("a book's tags are its subjects once each, less cataloguers' tags and a heading's fiction", () => {
@@ -595,9 +600,11 @@ test("a book's tags are its subjects once each, less cataloguers' tags and a hea
 });
 
 test('rarity vectors weigh a key by how few items hold it, leaving out the unshared and the common', () => {
-  const [first] = rarityVectors([['a', 'b', 'c'], ['a', 'b'], ['b'], ['d'], ['e']]);
+  const sets = [['a', 'b', 'c'], ['a', 'b'], ['b'], ['d'], ['e']];
+  const [first] = rarityVectors(sets);
   assert.deepEqual([...first.keys()], ['a']);
   assert.equal(first.get('a'), 1);
+  assert.deepEqual([...rarityWeights(sets)], [['a', Math.log(5 / 2)]]);
 });
 
 test('books that share subjects form a group named by its most telling subjects', () => {
@@ -621,4 +628,93 @@ test("a group lists its five books with the most editions, linked to Open Librar
 
 test('a work without a title gives its group no name terms', () => {
   assert.deepEqual(groupNames(new Set(), [null, null, 'alpha beta'], [[0, 1]]), [[]]);
+});
+
+test('a CSV file reads quoted cells, doubled quotes, line breaks and Goodreads ISBNs', () => {
+  assert.deepEqual(csvRows('\uFEFFa,"b, c","say ""hi""\nthere"\r\n="123",,x\n\n'),
+    [['a', 'b, c', 'say "hi"\nthere'], ['="123"', '', 'x']]);
+  assert.deepEqual(csvRows(''), []);
+  assert.deepEqual(csvRows('a,b'), [['a', 'b']]);
+  assert.deepEqual(csvRows('a\uFEFFb'), [['a\uFEFFb']]);
+});
+
+const GOODREADS = 'Book Id,Title,Author,ISBN,ISBN13,Exclusive Shelf\n' +
+  '1,"Dune (Dune, #1)",Frank Herbert,="0441013597",="9780441013593", read \n' +
+  '2,Unread,Someone,="",="",to-read\n3,,Nobody,="",="",read\n';
+const OPEN_LIBRARY_LOG = 'Work ID,Title,Authors,Bookshelf,Subjects\n' +
+  'OL1W,Book 1,A. Writer | B. Other,Already Read,Mars | Space opera\nOL9W,Later,X,Want to Read,\n';
+
+test('a reading log holds the books marked read, with their work, author, ISBNs and subjects', () => {
+  assert.deepEqual(readingLog(GOODREADS), [{ key: null, title: 'Dune (Dune, #1)', author: 'Frank Herbert',
+    isbns: ['0441013597', '9780441013593'], subjects: [] }]);
+  assert.deepEqual(readingLog(OPEN_LIBRARY_LOG), [{ key: '/works/OL1W', title: 'Book 1', author: 'A. Writer',
+    isbns: [], subjects: ['Mars', 'Space opera'] }]);
+  assert.deepEqual(readingLog('Title\nPlain\n').map((e) => e.title), ['Plain']);
+  assert.deepEqual(readingLog('Title,Subjects\nShort\n'), [{ key: null, title: 'Short', author: '', isbns: [], subjects: [] }]);
+  assert.deepEqual(readingLog(''), []);
+});
+
+const SHELF_BOOKS = [...shelf(['Mars', 'Space opera'], 6), ...shelf(['Utopias', 'Dystopias'], 6, 6),
+  { key: '/works/OL50W', title: 'Frankenstein; or, The Modern Prometheus',
+    author_name: ['Mary Wollstonecraft Shelley', 'An Editor'], edition_count: 1, subject: ['Utopias', 'Dystopias'] },
+  ...shelf(['Robots'], 3, 20), { key: '/works/OL60W', title: 'Anonymous', edition_count: 1, subject: ['Robots'] }];
+const SHELF = shelfOf(SHELF_BOOKS, bookMap(SHELF_BOOKS));
+const entry = (fields) => ({ key: null, title: '', author: '', isbns: [], subjects: [], ...fields });
+const NOTHING_FOUND = new Map();
+
+test("a book in the log is on the map by its work, or by its title when the authors agree", () => {
+  const home = (key) => SHELF.home.get(key);
+  assert.deepEqual(placeBook(SHELF, entry({ key: '/works/OL1W' }), NOTHING_FOUND), { cluster: home('/works/OL1W'), how: 'shelf' });
+  assert.deepEqual(placeBook(SHELF, entry({ title: 'Book 7: a novel', author: 'Anne Writer' }), NOTHING_FOUND),
+    { cluster: home('/works/OL7W'), how: 'shelf' });
+  assert.deepEqual(placeBook(SHELF, entry({ title: 'Book 7' }), NOTHING_FOUND), { cluster: home('/works/OL7W'), how: 'shelf' });
+  assert.deepEqual(placeBook(SHELF, entry({ title: 'Book  7!', author: 'Anne Writer ' }), NOTHING_FOUND),
+    { cluster: home('/works/OL7W'), how: 'shelf' });
+  assert.deepEqual(placeBook(SHELF, entry({ title: 'Book7' }), NOTHING_FOUND), { cluster: null, how: 'none' });
+  assert.deepEqual(placeBook(SHELF, entry({ title: 'Book 7', author: 'Someone Else' }), NOTHING_FOUND),
+    { cluster: null, how: 'none' });
+});
+
+test('a book off the map, or on it in no group, is placed by its subjects', () => {
+  const utopias = SHELF.home.get('/works/OL6W');
+  assert.deepEqual(placeBook(SHELF, entry({ title: 'Frankenstein', author: 'Mary Shelley' }), NOTHING_FOUND),
+    { cluster: utopias, how: 'shelf' });
+  assert.deepEqual(placeBook(SHELF, entry({ title: 'Anonymous', author: 'Someone', subjects: ['Utopias'] }), NOTHING_FOUND),
+    { cluster: null, how: 'none' });
+  assert.deepEqual(placeBook(SHELF, entry({ key: '/works/OL20W', subjects: ['Utopias'] }), NOTHING_FOUND),
+    { cluster: null, how: 'none' });
+  assert.deepEqual(placeBook(SHELF, entry({ title: 'New', subjects: ['Utopias'] }), NOTHING_FOUND),
+    { cluster: utopias, how: 'subjects' });
+  const found = new Map([['111', { key: '/works/OL99W', subject: ['Mars, fiction'] }], ['222', { key: '/works/OL2W' }]]);
+  assert.deepEqual(placeBook(SHELF, entry({ title: 'Other', isbns: ['000', '111'] }), found),
+    { cluster: SHELF.home.get('/works/OL0W'), how: 'subjects' });
+  assert.deepEqual(placeBook(SHELF, entry({ title: 'Other', isbns: ['222'] }), found),
+    { cluster: SHELF.home.get('/works/OL2W'), how: 'shelf' });
+  assert.deepEqual(placeBook(SHELF, entry({ title: 'Lone', subjects: ['Robots'] }), NOTHING_FOUND), { cluster: null, how: 'none' });
+});
+
+test("the ISBNs looked up are those of books off the map whose subjects the file doesn't give", () => {
+  const log = [entry({ key: '/works/OL1W', isbns: ['1'] }), entry({ title: 'Off', isbns: ['2', '3'] }),
+    entry({ title: 'Off too', isbns: ['3'] }), entry({ title: 'Told', isbns: ['4'], subjects: ['Mars'] })];
+  assert.deepEqual(isbnsToLookUp(SHELF, log), ['2', '3']);
+  assert.equal(isbnUrl(['2', '3']), 'https://openlibrary.org/search.json?q=isbn%3A(2%20OR%203)&fields=key,isbn,subject&limit=50');
+});
+
+test('an ISBN lookup keeps what Open Library gives each asked ISBN, and the batches it could not reach', async () => {
+  const isbns = Array.from({ length: 51 }, (_, i) => `${i}`);
+  const getJson = async (url) => {
+    if (url.includes('(50)')) throw new Error('HTTP 503');
+    return { docs: [{ key: '/works/OL1W', isbn: ['3', 'not asked'], subject: ['Mars'] }, { key: '/works/OL2W' }] };
+  };
+  const { found, unreached } = await isbnLookup(getJson, isbns);
+  assert.deepEqual([...found.keys()], ['3']);
+  assert.equal(found.get('3').key, '/works/OL1W');
+  assert.deepEqual(unreached, ['50']);
+});
+
+test('a sample reading log reads the most-published books of the larger half of the groups', () => {
+  const groups = bookMap([...shelf(['Mars'], 6), ...shelf(['Utopias'], 5, 6), ...shelf(['Robots'], 5, 11)]);
+  const sampled = bookSample(groups);
+  assert.deepEqual(sampled.map((b) => b.key), ['/works/OL5W', '/works/OL4W', '/works/OL3W', '/works/OL10W', '/works/OL9W', '/works/OL8W']);
+  assert.deepEqual(sampled[0], { key: '/works/OL5W', title: 'Book 5', author: '', isbns: [], subjects: [] });
 });

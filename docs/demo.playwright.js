@@ -1,8 +1,8 @@
 // Records the README's demo as numbered PNG frames, one per tenth of a second
 // of the finished GIF. Run it through a Playwright `page` started in the site
 // root and already open at that folder's served address, whatever its port;
-// FRAMES is relative to the site root and starts empty. The walk reads one
-// topic's path and its groups, on OpenAlex's free daily credits.
+// FRAMES is relative to the site root and starts empty. The walk maps one
+// topic, on OpenAlex's free daily credits, and one subject's books.
 // docs/make_demo.sh turns the frames into the GIF.
 async (page) => {
   const BASE = new URL('/fieldmap/', page.url()).href;
@@ -77,20 +77,23 @@ async (page) => {
   await hold(14);
   await click('#lists details summary');            // a gap's papers to start with
   await hold(30);
-  await scrollTo('#topic-form', 16, 120);           // any topic's reading path
+  await scrollTo('header', 16, 40);                 // a topic, mapped in the same place
   await click('#topic');
   for (const ch of TOPIC) { await page.locator('#topic').press(ch === ' ' ? 'Space' : ch); await shot(); }
-  await click('#topic-form button');
+  await click('#topic + button');
   await page.waitForSelector('#topic-path h3', { timeout: 60000 });
-  await hold(6);
-  await scrollTo('#topic-path', 14, 12);
+  await addCursor();
+  await hold(30);
+  await scrollTo('#topic-path', 16, 12);            // its reading path
   await hold(24);
-  await scrollTo('.topic-map', 16, 60);             // the topic's groups, on a small map
-  await hold(40);
   await scrollTo('header', 16, 40);
+  await click('#book-links a');                     // a subject's books, mapped the same way
+  await page.waitForSelector('#map a', { timeout: 60000 });
+  await addCursor();
+  await hold(20);
+  await click('#sample');
+  await hold(26);
   await click('.theme-switch');                     // and in the dark
-  await hold(10);
-  await scrollTo('figure', 14, 12);
   await hold(26);
   return n;
 }

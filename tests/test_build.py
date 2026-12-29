@@ -90,9 +90,7 @@ def test_weights_keep_only_terms_that_score():
 
 
 def test_the_map_ships_how_the_page_reads_titles(works):
-    field_map = built(works)
-    assert field_map["stop_words"] == build.STOP_WORDS
-    assert 0 < field_map["title_floor"] <= 1
+    assert 0 < built(works)["title_floor"] <= 1
 
 
 def test_title_terms_match_the_fixture_the_page_is_tested_on():

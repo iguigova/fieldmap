@@ -3,9 +3,9 @@
 A map of a research field's subfields, with your reading list laid over it
 so the gaps show up. For each subfield it says what to read first, who
 works there, which subfields are nearest and which journals publish it.
-For a topic in any field, it gives a reading path instead, and for a
-subject of books, such as science fiction, it groups the books by the
-subjects they share.
+The same map can show a topic in any field, its works grouped by the
+papers they cite, with a reading path, or the books on a subject, such as
+science fiction, grouped by the subjects they share.
 
 Live at [iguigova.github.io/fieldmap](https://iguigova.github.io/fieldmap/),
 with a map of each of these fields:
@@ -15,6 +15,11 @@ with a map of each of these fields:
 - **[Epidemiology →](https://iguigova.github.io/fieldmap/?map=epidemiology)**
 - **[Psychology methods →](https://iguigova.github.io/fieldmap/?map=psychology-methods)**
 - **[Theology →](https://iguigova.github.io/fieldmap/?map=theology)**
+
+and of the books on these subjects:
+
+- **[Science fiction →](https://iguigova.github.io/fieldmap/?books=science_fiction)**
+- **[Picture books →](https://iguigova.github.io/fieldmap/?books=picture_books)**
 
 ![A walk through Fieldmap's biostatistics map. The page shows a map of 40
 grey circles, one per subfield, and links to the other fields under its
@@ -72,26 +77,42 @@ citing it* asks OpenAlex too, with the works that subfield cites, and
 sends nothing from the file.
 
 The page counts its visits with Google Analytics, which sets cookies.
-It sends each page's address, which holds the field and any topic
-typed, and nothing from the file.
+It sends each page's address, which names the map: the field, the topic
+typed or the subject. It sends nothing from the file.
 
-For a topic outside these fields, type it, or a paper's DOI, under
-*Any topic* and choose *Build a reading path*. The page asks OpenAlex
-for the works on it and lists its reviews to start with, a reading order,
-its most-cited papers and its new papers from the last twelve months.
-Below them, a small map groups its works by the papers they cite, with a
-card per group giving its reading order and most-cited works. The
-address then names the topic, as in
+For a topic outside these fields, type it, or a paper's DOI, into *A
+topic or a DOI* under the page's title and choose *Map it*. The page asks
+OpenAlex for the works on it and draws their groups as the map, grouped
+by the papers they cite, with a card per group giving its reading order
+and most-cited works. *Its reading path* lists its reviews to start with,
+a reading order, its most-cited papers and its new papers from the last
+twelve months. The address names the topic, as in
 [`?topic=missing data imputation`](https://iguigova.github.io/fieldmap/?topic=missing%20data%20imputation),
-so a reading path can be shared as a link.
+so a topic's map can be shared as a link. A topic's map takes no reading
+list.
 
-For books, type a subject under *Books on a subject* and choose *Group
-its books*. The page asks [Open Library](https://openlibrary.org) for the
-200 books under it with the most editions and groups them by the
-subjects they share, on a small map with a card per group listing its
-most-published books. The address then names the subject, as in
-[`?books=science_fiction`](https://iguigova.github.io/fieldmap/?books=science_fiction#books)
-or [`?books=picture_books`](https://iguigova.github.io/fieldmap/?books=picture_books#books).
+For books, pick a subject under *Books*, or type one into *Books on a
+subject* and choose *Map them*. The page asks
+[Open Library](https://openlibrary.org) for the 200 books under it with
+the most editions and draws their groups as the map, grouped by the
+subjects they share, with a card per group listing its most-published
+books. The address names the subject, as in
+[`?books=science_fiction`](https://iguigova.github.io/fieldmap/?books=science_fiction).
+
+To lay your reading on a books map, export your books as a CSV file from
+Goodreads or Open Library and choose *Load a reading log*; *Try a sample
+reading list* shows the same thing without one. Only the books marked
+read count: Goodreads' *read* shelf and Open Library's *Already Read*.
+
+- **On the map:** a book whose Open Library work, or whose title and
+  author's surname, is one of the map's books, in that book's group.
+- **Placed by its subjects:** any other book, in the group whose subjects
+  its own share most. Open Library's export lists a book's subjects; for
+  a Goodreads export, the ISBNs of books off the map are sent to Open
+  Library, 50 to a request, to look them up.
+- **Not placed:** a book with no subjects to go by, or none a group shares.
+
+The file is read in the browser, and only those ISBNs leave it.
 
 ## A topic's reading path
 
@@ -172,8 +193,9 @@ papers and one per 100 for their authors, so a field of 20,000 papers
 takes about 300.
 
 `index.html` draws the page and `fieldmap.js` holds its logic: reading
-BibTeX, placing papers, laying out the map, reading a topic's path and
-grouping a subject's books. The page loads the site's
+the address, reading BibTeX, placing papers, laying out the map, reading
+a topic's path, grouping a subject's books and laying a reading log on
+them. The page loads the site's
 shared `brand.css` and `brand.js` from the folder above, so serve that
 folder to run it locally and open `/fieldmap/`.
 
@@ -185,9 +207,9 @@ coverage` runs the same tests and fails below full line coverage of
 The demo GIF: serve the folder above on any port, open it in a
 Playwright page started in that folder, and run `docs/demo.playwright.js`
 through that page. It records frames into `docs/frames/`, and
-`docs/make_demo.sh` turns them into `docs/demo.gif`. Its walk reads one
-topic's reading path and its groups, and the page says under that path
-how many OpenAlex credits it used.
+`docs/make_demo.sh` turns them into `docs/demo.gif`. Its walk maps one
+topic, on OpenAlex's free daily credits, and then the science fiction
+books.
 
 [docs/method.md](docs/method.md) says what each map covers and every step
 that builds it, with how much the subfields depend on chance.
@@ -231,7 +253,12 @@ request:
   field is a new file there and its slug in `SLUGS` in
   `src/fieldmap/fields/__init__.py`. The page loads `data/<slug>.json` for
   `?map=<slug>` in its address, biostatistics without one, and links every
-  map `data/fields.json` lists.
+  map `data/fields.json` lists. The build writes that index beside the
+  maps, with the words every title is read without, which a topic's map
+  reads its titles without too.
+- **Another subject of books.** Any Open Library subject maps from its
+  address, `?books=<subject>`; one added to the links under *Books* in
+  `index.html` is offered to every visitor.
 - **Licence checks.** A paper reusing a figure or table under one
   Creative Commons licence can only go to a venue whose licence is
   compatible with it. The venues' licences are already on the map; the

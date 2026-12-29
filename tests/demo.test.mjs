@@ -42,15 +42,16 @@ test('the demo opens the fieldmap folder of whatever address the page is at', as
   assert.deepEqual(calls[0], ['goto', 'http://127.0.0.1:9999/fieldmap/']);
 });
 
-test('the demo types a topic, builds its path, waits for it and shows its groups', async () => {
+test('the demo maps a topic and then a subject\'s books, in the same place, waiting for each', async () => {
   const { page, calls } = fakePage('http://127.0.0.1:9999/');
   await walk(page);
   const keys = calls.filter(([kind, selector]) => kind === 'press' && selector === '#topic').map(([, , key]) => key);
   assert.equal(keys.join(''), 'missingSpacedataSpaceimputation');
-  const at = (call) => calls.findIndex((c) => JSON.stringify(c) === JSON.stringify(call));
+  const seen = calls.map((c) => JSON.stringify(c));
   const steps = [
-    ['scroll', '#topic-form'], ['click', '#topic'], ['click', '#topic-form button'],
-    ['wait', '#topic-path h3', { timeout: 60000 }], ['scroll', '#topic-path'], ['scroll', '.topic-map'],
-  ].map(at);
-  assert.ok(steps.every((i, k) => i >= 0 && (k === 0 || i > steps[k - 1])), JSON.stringify(steps));
+    ['scroll', 'header'], ['click', '#topic'], ['click', '#topic + button'], ['wait', '#topic-path h3', { timeout: 60000 }],
+    ['scroll', '#topic-path'], ['click', '#book-links a'], ['wait', '#map a', { timeout: 60000 }], ['click', '#sample'],
+    ['click', '.theme-switch'],
+  ].reduce((found, step) => [...found, seen.indexOf(JSON.stringify(step), (found.at(-1) ?? -1) + 1)], []);
+  assert.ok(steps.every((i) => i >= 0), JSON.stringify(steps));
 });
