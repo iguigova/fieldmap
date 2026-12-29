@@ -4,7 +4,13 @@ import importlib
 from dataclasses import dataclass
 
 # Each field's module is named for its slug, with underscores for hyphens.
-SLUGS = ("biostatistics", "epidemiology", "ecology", "psychology-methods")
+SLUGS = (
+    "biostatistics",
+    "epidemiology",
+    "ecology",
+    "psychology-methods",
+    "theology",
+)
 
 
 @dataclass(frozen=True)

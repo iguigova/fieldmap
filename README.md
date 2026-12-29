@@ -3,7 +3,9 @@
 A map of a research field's subfields, with your reading list laid over it
 so the gaps show up. For each subfield it says what to read first, who
 works there, which subfields are nearest and which journals publish it.
-For a topic in any field, it gives a reading path instead.
+For a topic in any field, it gives a reading path instead, and for a
+subject of books, such as science fiction, it groups the books by the
+subjects they share.
 
 Live at [iguigova.github.io/fieldmap](https://iguigova.github.io/fieldmap/),
 with a map of each of these fields:
@@ -12,6 +14,7 @@ with a map of each of these fields:
 - **[Ecology →](https://iguigova.github.io/fieldmap/?map=ecology)**
 - **[Epidemiology →](https://iguigova.github.io/fieldmap/?map=epidemiology)**
 - **[Psychology methods →](https://iguigova.github.io/fieldmap/?map=psychology-methods)**
+- **[Theology →](https://iguigova.github.io/fieldmap/?map=theology)**
 
 ![A walk through Fieldmap's biostatistics map. The page shows a map of 40
 grey circles, one per subfield, and links to the other fields under its
@@ -72,7 +75,7 @@ The page counts its visits with Google Analytics, which sets cookies.
 It sends each page's address, which holds the field and any topic
 typed, and nothing from the file.
 
-For a topic outside the four fields, type it, or a paper's DOI, under
+For a topic outside these fields, type it, or a paper's DOI, under
 *Any topic* and choose *Build a reading path*. The page asks OpenAlex
 for the works on it and lists its reviews to start with, a reading order,
 its most-cited papers and its new papers from the last twelve months.
@@ -81,6 +84,14 @@ card per group giving its reading order and most-cited works. The
 address then names the topic, as in
 [`?topic=missing data imputation`](https://iguigova.github.io/fieldmap/?topic=missing%20data%20imputation),
 so a reading path can be shared as a link.
+
+For books, type a subject under *Books on a subject* and choose *Group
+its books*. The page asks [Open Library](https://openlibrary.org) for the
+200 books under it with the most editions and groups them by the
+subjects they share, on a small map with a card per group listing its
+most-published books. The address then names the subject, as in
+[`?books=science_fiction`](https://iguigova.github.io/fieldmap/?books=science_fiction#books)
+or [`?books=picture_books`](https://iguigova.github.io/fieldmap/?books=picture_books#books).
 
 ## A topic's reading path
 
@@ -161,7 +172,8 @@ papers and one per 100 for their authors, so a field of 20,000 papers
 takes about 300.
 
 `index.html` draws the page and `fieldmap.js` holds its logic: reading
-BibTeX, placing papers, laying out the map and reading a topic's path. The page loads the site's
+BibTeX, placing papers, laying out the map, reading a topic's path and
+grouping a subject's books. The page loads the site's
 shared `brand.css` and `brand.js` from the folder above, so serve that
 folder to run it locally and open `/fieldmap/`.
 
@@ -191,6 +203,12 @@ that builds it, with how much the subfields depend on chance.
   as soft.
 - Citations tell which works build on a topic, not whether they are about
   it. A study that uses a method cites it as a review of the method does.
+- Theology's journals publish no works OpenAlex types as reviews, and
+  OpenAlex lists references for about half its papers, so its reading
+  orders are short and its nearest subfields rest on fewer citations.
+- A books map groups by Open Library's subjects, not by citations or
+  content. Those subjects mix themes with formats and languages, such as
+  *board books* and *spanish language*, so some groups are a format.
 - It maps a field; it does not follow the citations to one paper. For
   that, [Semantic Scholar](https://www.semanticscholar.org) emails each
   new paper that cites one: open the paper's page and choose *Create
@@ -207,7 +225,9 @@ request:
   venues on the next build.
 - **Another field.** Each field is one file under `src/fieldmap/fields/`:
   its name, journals, years, number of groups, the subfields its check
-  needs and, when one was found by hand, a note on its *Who* data. A new
+  needs and, when one was found by hand, a note on its *Who* data. The
+  check's subfields come from the field's own society's list of units or
+  classes, written before its papers are fetched. A new
   field is a new file there and its slug in `SLUGS` in
   `src/fieldmap/fields/__init__.py`. The page loads `data/<slug>.json` for
   `?map=<slug>` in its address, biostatistics without one, and links every

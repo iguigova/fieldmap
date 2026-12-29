@@ -7,10 +7,11 @@ What each field's map holds, and every step that builds it. The
 
 | Field | Journals | Papers, 2015–2025 | Subfields |
 |---|---|---|---|
-| Biostatistics | 8 | 11,281 | 40 |
-| Ecology | 10 | 19,666 | 40 |
-| Epidemiology | 8 | 15,086 | 40 |
-| Psychology methods | 11 | 7,078 | 40 |
+| Biostatistics | 8 | 11,276 | 40 |
+| Ecology | 10 | 19,650 | 40 |
+| Epidemiology | 8 | 15,092 | 40 |
+| Psychology methods | 11 | 7,070 | 40 |
+| Theology | 15 | 6,322 | 40 |
 
 - **Papers:** every article OpenAlex lists in the field's journals from
   2015 to 2025. A subfield that publishes mostly in other journals looks
@@ -34,15 +35,21 @@ What each field's map holds, and every step that builds it. The
     Applied Psychological Measurement, Journal of Educational
     Measurement, Journal of Educational and Behavioral Statistics and
     Advances in Methods and Practices in Psychological Science.
+  - Theology: Harvard Theological Review, Modern Theology, Journal of
+    Biblical Literature, Religious Studies, The Journal of Theological
+    Studies, Theological Studies, Scottish Journal of Theology,
+    International Journal of Systematic Theology, Journal for the Study
+    of the New Testament, Vetus Testamentum, New Testament Studies, The
+    Journal of Religion, Journal of the American Academy of Religion,
+    Faith and Philosophy and Journal of Religious Ethics.
 - **Subfields:** groups of papers that use the same words and cite the
   same work. Each is named by the five words that set it apart from the
   rest, such as *missing, imputation, mi, multiple, missingness* in
   biostatistics. Some are topics rather than methods, such as *covid*.
   Report words name a few in epidemiology, such as *mortality, cause,
-  death, deaths, hr*, a soft subfield of 504 papers. Epidemiology's
-  *research, epidemiology, public, policy, university*, 681 papers, holds
-  commentary on the field itself and letters, whose author affiliations
-  put *university* in its name.
+  death, deaths, causes*, 525 papers. Epidemiology's
+  *research, epidemiology, public, policy, science*, 547 papers, holds
+  commentary on the field itself and letters.
 - **Papers without an abstract:** they take no part in building the
   subfields, since a title alone groups with other titles rather than
   with its topic. An abstract longer than 500 words counts as none: no
@@ -50,28 +57,33 @@ What each field's map holds, and every step that builds it. The
   article's own text. So does one shorter than 50 words: OpenAlex then
   holds a data-availability line, a correction, an author list, an
   affiliation or a fragment of the abstract. Each is placed by the works
-  it cites, then by its title, and left off the map when neither matches: 506 of 555 are
-  placed in biostatistics, 2,417 of 2,898 in ecology, 4,967 of 5,268 in
-  epidemiology and 1,338 of 1,371 in psychology methods.
+  it cites, then by its title, and left off the map when neither matches: 501 of 555 are
+  placed in biostatistics, 2,401 of 2,898 in ecology, 4,973 of 5,268 in
+  epidemiology, 1,330 of 1,371 in psychology methods and 1,169 of 1,295
+  in theology.
 - **Placement:** a paper in the map's journals is matched by its DOI. Any
   other paper with a DOI is placed by the works it cites, as OpenAlex lists
   them. A paper whose citations match no subfield, or that has no DOI, is
   placed by the words in its title, and left unplaced when its title
   matches no subfield closely. On a fifth of each map's own papers, held
   back while the rest built the subfields, citations picked the paper's
-  own subfield 67% of the time in biostatistics, 62% in ecology, 46% in
-  epidemiology and 68% in psychology methods, and title words 51%, 47%,
-  51% and 56%.
+  own subfield 69% of the time in biostatistics, 62% in ecology, 43% in
+  epidemiology, 66% in psychology methods and 29% in theology, and title
+  words 52%, 46%, 52%, 56% and 49%.
   Epidemiology's papers cite clinical work widely, and OpenAlex lists no
   references for a third of the International Journal of Epidemiology's.
+  OpenAlex lists references for 3,632 of theology's 6,463 works, and
+  Crossref lists none for those it lacks: their publishers deposit none.
   The line under *Load a BibTeX file* gives the counts.
 - **Reviews:** the works OpenAlex types as reviews in the same journals
   and years. They take no part in building the subfields; each is placed
   by the works it cites, as an outside paper is. Biostatistics places
-  526 of 545, and two of its subfields get none: *cure, mixture* and
-  *recurrent, events*. Ecology places 544 of 548, and every subfield
-  gets some. Epidemiology places 1,420 of 1,559, and every subfield gets
-  some. Psychology methods places 99 of 104, and 11 subfields get none.
+  524 of 545, and four of its subfields get none, such as *cure,
+  mixture* and *recurrent, events*. Ecology places 544 of 548, and every
+  subfield gets some. Epidemiology places 1,424 of 1,559, and every
+  subfield gets some. Psychology methods places 99 of 104, and 11
+  subfields get none. Theology's journals publish no work OpenAlex
+  types as a review, and each subfield says so.
   Some are systematic reviews of a clinical question rather than
   introductions to a method. Opening the
   list asks OpenAlex for the 50 most-cited reviews from any journal and
@@ -87,9 +99,9 @@ What each field's map holds, and every step that builds it. The
   first otherwise. A loop of papers citing each other starts at its most
   cited. Each says which earlier entries it builds on. A subfield's ten
   hold a median of three that build on another in epidemiology and
-  biostatistics, four in ecology and five in psychology methods; four
-  epidemiology subfields hold none, and one each in biostatistics,
-  ecology and psychology methods. The maps start in 2015, so a classic from before
+  biostatistics, three and a half in ecology, five in psychology methods
+  and none in theology; four epidemiology subfields hold none, two in
+  ecology, one in biostatistics and 23 of theology's 40. The maps start in 2015, so a classic from before
   then is not in the order.
 - **New papers:** the page asks OpenAlex, when the list is opened, for
   the 50 newest works dated from the map's last year to today that cite
@@ -137,9 +149,11 @@ setting.
    a fragment of its abstract; either way the paper is taken as having
    none.
 2. **Words.** Each paper becomes a TF-IDF vector of single words and
-   two-word phrases, with sublinear term frequency. English stop words
-   are dropped, along with words every methods abstract uses, such as
-   *method*, *model* and *propose*. A term is kept when it is in at least
+   two-word phrases, with sublinear term frequency. A word is a run of
+   two or more letters, digits or underscores holding a letter, so a
+   verse or volume number is none. English stop words are dropped, with
+   German and French articles and prepositions, and words every methods
+   abstract uses, such as *method*, *model* and *propose*. A term is kept when it is in at least
    5 papers and at most 40% of them.
 3. **Citations.** Each paper becomes a second TF-IDF vector, whose terms
    are the works it cites. A cited work is kept when at least 2 papers
@@ -188,9 +202,11 @@ setting.
     of each landed in the paper's own group, and the page states the
     shares.
 
-`uv run fieldmap check` tests a map against subfields known before it
-was built, named in the field's file: every one of five named subfields
-must name a group, and four of five held back must.
+`uv run fieldmap check` tests a map against subfields named in the
+field's file: every one of five named subfields must name a group, and
+most of those held back must, as many as the file says. A new field's
+subfields come from its own scholarly society's list of units or
+classes, written before its papers are fetched.
 
 - **Biostatistics:** the five named in
   [the Academia.SE question](https://academia.stackexchange.com/questions/228054)
@@ -198,8 +214,8 @@ must name a group, and four of five held back must.
   methods, spatial statistics, missing data) are all found, and four of
   five held back (survival analysis, clinical trial design, longitudinal
   data, multiple testing, statistical genetics). No group names multiple
-  testing by that phrase; the nearest is *test, tests, testing, rate,
-  error*.
+  testing by that phrase; the nearest is *test, tests, confidence,
+  intervals, sample*.
 - **Ecology:** all five named (pollination, food webs, biogeography,
   plant-soil, animal movement) and all five held back (forests, disease
   ecology, climate and phenology, seed dispersal, birds). One group
@@ -209,42 +225,81 @@ must name a group, and four of five held back must.
   cardiovascular, infectious disease, perinatal) and four of five held
   back (diet, air pollution, mental health, research methods, social
   inequality). Research methods is missed; the nearest group is
-  *guidelines, guideline, evidence, reviews, recommendations*.
+  *guidelines, guideline, reviews, evidence, recommendations*.
 - **Psychology methods:** all five named (structural equation modeling,
   item response theory, missing data, meta-analysis, Bayesian methods)
   and all five held back (multilevel and longitudinal, mediation,
   measurement invariance, replication, experiment software).
+- **Theology:** its subfields are program units of the American Academy
+  of Religion, 2026, chosen after a first map of these journals was
+  built. All five named (Philosophy of Religion, Christian Systematic
+  Theology, Ethics, History of Christianity, and Sacred Texts, Theory,
+  and Theological Construction) are found, and seven of eight held back
+  (Augustine, Kierkegaard, Schleiermacher, the study of Islam, Buddhism,
+  Jewish studies, Catholic studies, secularism). Schleiermacher is
+  missed.
 
 ### Stability
 
 `uv run fieldmap stability` reruns k-means on the same vectors at
 k = 30, 40 and 50, each with seeds 0 to 4, and compares the runs as step
-9 does. On each map's data, run 2026-11-19:
+9 does. On each map's data, run 2026-12-29:
 
 | Field | k | Seeds agree (mean adjusted Rand index, seed 0 against 1–4) | Groups found again under another seed | The map's 40 groups found at this k, seed 0 | Runs passing the check |
 |---|---|---|---|---|---|
-| Biostatistics | 30 | 0.57 | 75% | 60% | 4 of 5 |
-| | 40 | 0.59 | 74% | 100% | 5 of 5 |
-| | 50 | 0.61 | 70% | 82% | 5 of 5 |
-| Ecology | 30 | 0.63 | 77% | 55% | 2 of 5 |
-| | 40 | 0.71 | 82% | 100% | 3 of 5 |
-| | 50 | 0.76 | 85% | 90% | 5 of 5 |
-| Epidemiology | 30 | 0.64 | 74% | 62% | 4 of 5 |
-| | 40 | 0.59 | 74% | 100% | 5 of 5 |
-| | 50 | 0.63 | 77% | 72% | 5 of 5 |
-| Psychology methods | 30 | 0.60 | 76% | 65% | 4 of 5 |
-| | 40 | 0.67 | 73% | 100% | 5 of 5 |
-| | 50 | 0.67 | 70% | 72% | 5 of 5 |
+| Biostatistics | 30 | 0.63 | 71% | 60% | 5 of 5 |
+| | 40 | 0.58 | 69% | 100% | 5 of 5 |
+| | 50 | 0.66 | 76% | 80% | 5 of 5 |
+| Ecology | 30 | 0.62 | 72% | 65% | 2 of 5 |
+| | 40 | 0.66 | 76% | 100% | 5 of 5 |
+| | 50 | 0.71 | 81% | 85% | 5 of 5 |
+| Epidemiology | 30 | 0.58 | 68% | 60% | 3 of 5 |
+| | 40 | 0.66 | 79% | 100% | 5 of 5 |
+| | 50 | 0.68 | 78% | 82% | 5 of 5 |
+| Psychology methods | 30 | 0.60 | 74% | 57% | 3 of 5 |
+| | 40 | 0.61 | 69% | 100% | 5 of 5 |
+| | 50 | 0.69 | 75% | 88% | 5 of 5 |
+| Theology | 30 | 0.59 | 60% | 52% | 5 of 5 |
+| | 40 | 0.59 | 65% | 100% | 5 of 5 |
+| | 50 | 0.62 | 75% | 78% | 5 of 5 |
 
-About three in four of a map's groups come back under another seed; the
-rest split or merge differently from run to run. Of the 40 groups, the
-four reruns all find 21 in biostatistics, 27 in ecology, 19 in
-epidemiology and 25 in psychology methods, and none find 6, 0, 4 and 3.
-Two maps' largest group is found again in no rerun: biostatistics'
-*regression, markov, bayesian*, with 851 papers, and psychology methods'
-*size, effect, sample*, with 449. k = 40 is no clear optimum: seeds
-agree at least as much at k = 50 on every map, and ecology's check
-passes in three of five runs at k = 40 and five of five at k = 50.
+About two in three to four in five of a map's groups come back under
+another seed; the rest split or merge differently from run to run. Of
+the 40 groups, the four reruns all find 17 in biostatistics, 20 in
+ecology, 20 in epidemiology, 25 in psychology methods and 15 in
+theology, and none find 3, 0, 2, 2 and 4. Two maps' largest group is
+found again in no rerun: epidemiology's *income, prevalence, social*,
+with 880 papers, and theology's *book, job, wisdom*, with 531. k = 40 is
+no clear optimum: seeds agree more at k = 50 on every map.
+
+## Books on a subject
+
+Books have no abstracts or reference lists, and OpenAlex holds articles,
+so a subject's books are read from [Open Library](https://openlibrary.org)
+instead, in the browser, as a topic's works are read from OpenAlex.
+
+- **Books:** the 200 books Open Library files under the subject, those
+  with the most editions first. On 2026-12-29 it filed 21,366 under
+  science fiction and 16,918 under picture books.
+- **Subjects:** each book's Open Library subjects, lower case, once
+  each. A heading's *, fiction* is dropped, so *bears, fiction* and
+  *bears* are one. A cataloguer's key:value tag, such as
+  *award:caldecott_award*, and a reading level are left out.
+- **Groups:** a book's subjects take the place of a work's citations in
+  a topic's groups: each subject is weighted by how few of the books
+  carry it, one that only one book carries, or half of them or more,
+  links none, and Louvain's method splits the links into groups of five
+  books or more, at most eight. A group is named by its most telling
+  subjects, scored as a topic group's title terms are, and lists its
+  five books with the most editions.
+
+On 2026-12-29, science fiction's groups included *english science
+fiction; utopias*, opening with *The Time Machine*, *1984* and *Brave New
+World*, and *fiction, horror; fiction, thrillers, general*, opening with
+*Frankenstein*. Picture books' included *domestic animals; farm life*
+and *dogs; sleep; bedtime*. Open Library's subjects mix themes with
+formats and languages, such as *board books* and *spanish language*, so
+some groups are a format rather than a theme.
 
 The code was written with Claude, an AI assistant. Every number on the
 map and in these documents comes from running it.
