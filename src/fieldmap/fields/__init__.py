@@ -10,6 +10,8 @@ SLUGS = (
     "ecology",
     "psychology-methods",
     "theology",
+    "physiology",
+    "neuroscience",
 )
 
 
