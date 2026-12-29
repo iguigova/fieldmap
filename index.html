@@ -9,19 +9,14 @@
 <script src="../brand.js"></script>
 <script src="../analytics.js"></script>
 <style>
-  .lead { font-size: 17px; max-width: 64ch; }
   .controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 8px 0 4px; }
   .controls label { font-weight: 700; }
-  button.plain { font: inherit; color: var(--link); background: var(--bg); border: 1px solid var(--hair);
-    border-radius: 4px; padding: 8px 12px; min-height: 44px; cursor: pointer; }
-  button.plain:hover { border-color: var(--link); }
   input[type=file] { font: inherit; min-height: 44px; }
   input[type=search] { font: inherit; min-height: 44px; padding: 6px 10px; color: var(--ink); background: var(--bg);
     border: 1px solid var(--muted); border-radius: 4px; width: min(100%, 36ch); }
   #topic-status.error { color: var(--link); font-weight: 700; }
   #status { min-height: 1.6em; color: var(--ink); }
   #status.error { color: var(--link); font-weight: 700; }
-  figure { margin: 0; }
   .scroller { overflow-x: auto; border-radius: 4px; }
   #map, .topic-map { width: 100%; min-width: 720px; height: auto; display: block; background: var(--panel); }
   svg a:focus-visible circle { stroke: var(--title); stroke-width: 4; }
@@ -33,7 +28,6 @@
   .soft .label { font-style: italic; }
   .label { font: 13px var(--sans); fill: var(--ink); paint-order: stroke; stroke: var(--panel); stroke-width: 4px; }
   .count { font: 700 13px var(--sans); fill: var(--bg); }
-  figcaption { color: var(--muted); font-size: 13px; margin-top: 6px; }
   .key { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; }
   .key svg { width: 18px; height: 18px; background: none; display: inline; }
   ol.subfields { list-style: none; padding: 0; max-width: none; }
@@ -80,7 +74,7 @@
         <form id="topic-form" class="controls">
           <label for="topic">A topic or a DOI</label>
           <input id="topic" type="search" name="topic" autocomplete="off">
-          <button class="plain" type="submit">Build a reading path</button>
+          <button type="submit">Build a reading path</button>
         </form>
         <p class="meta">Your browser asks OpenAlex directly, on the free credits it gives your
           connection each day, and a reading path says how many it used.</p>
@@ -95,7 +89,7 @@
         <div class="controls">
           <label for="bibtex">Load a BibTeX file</label>
           <input id="bibtex" type="file" accept=".bib,.bibtex,.txt,text/plain">
-          <button id="sample" class="plain" type="button">Try a sample reading list</button>
+          <button id="sample" type="button">Try a sample reading list</button>
         </div>
         <p class="meta">Zotero, Mendeley and most reference managers export BibTeX. The file stays
           in your browser. Only the DOIs of papers that aren't on the map are sent, to OpenAlex, to
