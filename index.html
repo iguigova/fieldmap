@@ -15,7 +15,7 @@
   .method { columns: 3 320px; column-gap: 36px; }
   .method p { break-inside: avoid; }
   input[type=search] { width: min(100%, 36ch); }
-  #topic-status.error { color: var(--link); font-weight: 700; }
+  #topic-status.error, #books-status.error { color: var(--link); font-weight: 700; }
   #status { min-height: 1.6em; color: var(--ink); }
   #status.error { color: var(--link); font-weight: 700; }
   .scroller { overflow-x: auto; border-radius: 4px; }
@@ -110,6 +110,24 @@
       </div>
     </section>
 
+    <section id="books">
+      <h2>Books on a subject</h2>
+      <div>
+        <p>Books are grouped the same way, by the subjects Open Library gives them rather than by
+          what they cite: the 200 books under a subject with the most editions, on a small map of
+          their groups, with each group's most-published books.
+          Try <a href="?books=science_fiction#books">science fiction</a> or
+          <a href="?books=picture_books#books">picture books</a>.</p>
+        <form id="books-form" class="controls">
+          <label for="books-subject">An Open Library subject</label>
+          <input id="books-subject" type="search" name="books" autocomplete="off">
+          <button type="submit">Group its books</button>
+        </form>
+        <p id="books-status" role="status" aria-live="polite"></p>
+        <div id="books-path"></div>
+      </div>
+    </section>
+
     <section>
       <h2>The subfields</h2>
       <div id="lists"></div>
@@ -187,6 +205,7 @@ import {
   noReviewsText, ordered, otherFields, paperUrl, place, placementText, readMap, recordsUrl, recurrence, refusal, reviewsUrl, sample,
   searchUrl, shortId, soft, spend, spentText, steps, tally, toLookUp, topicAsk, topicCore, topicMap, topicNew,
   topicReviews, topicSearch, venues, waiverText, yearBefore, NOTHING_SPENT,
+  bookMap, booksSearch, booksUrl, subjectKey, subjectName, topBooks,
 } from './fieldmap.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -481,44 +500,64 @@ const pathOf = async (get, works, since) => {
 
 const worksOf = (n) => `${n} ${n === 1 ? 'work' : 'works'}`;
 
-const groupBubble = ({ c, short, x, y, r }) => {
-  const words = `${c.name.slice(0, 3).join(', ')}: ${worksOf(c.size)}`;
-  const link = svgEl('a', { href: `#t${c.id}`, 'aria-label': words });
+const booksOf = (n) => `${n} ${n === 1 ? 'book' : 'books'}`;
+
+// What a small map holds: a topic's works, grouped by what they cite, or a
+// subject's books, grouped by the subjects they share.
+const TOPIC = {
+  prefix: 't', caption: 'topic-map-caption', count: worksOf, join: ', ',
+  label: "Map of the topic's groups, scrolls sideways on a narrow screen",
+  says: (grouped, found) => 'Each circle is a group of works that cite the same papers, sized by its number of ' +
+    'works. Circles close together cite alike, and a line joins each group to the three it cites most alike. ' +
+    `${grouped} of the ${worksOf(found)} found are in a group of five or more.`,
+  alike: 'Cites most alike: ',
+};
+const BOOKS = {
+  prefix: 'b', caption: 'books-map-caption', count: booksOf, join: '; ',
+  label: "Map of the subject's groups of books, scrolls sideways on a narrow screen",
+  says: (grouped, found) => 'Each circle is a group of books that share Open Library subjects, sized by its ' +
+    'number of books. Circles close together share alike, and a line joins each group to the three most alike. ' +
+    `${grouped} of the ${booksOf(found)} are in a group of five or more.`,
+  alike: 'Most alike: ',
+};
+
+const groupBubble = (kind) => ({ c, short, x, y, r }) => {
+  const words = `${c.name.slice(0, 3).join(kind.join)}: ${kind.count(c.size)}`;
+  const link = svgEl('a', { href: `#${kind.prefix}${c.id}`, 'aria-label': words });
   link.append(svgEl('title', {}, words), svgEl('circle', { class: 'bubble', cx: x, cy: y, r }),
     svgEl('text', { class: 'label', x, y: y + r + 15, 'text-anchor': 'middle' }, short));
   return link;
 };
 
-const groupMap = (groups, found) => {
-  const svg = svgEl('svg', { class: 'topic-map', role: 'group', 'aria-labelledby': 'topic-map-caption',
+const groupMap = (groups, found, kind) => {
+  const svg = svgEl('svg', { class: 'topic-map', role: 'group', 'aria-labelledby': kind.caption,
     viewBox: `0 0 ${WIDTH} ${HEIGHT}` });
   const discs = layout(groups);
   const byId = new Map(discs.map((d) => [d.c.id, d]));
   const lines = svgEl('g', { 'aria-hidden': 'true' });
   lines.append(...links(groups).map((p) => line(byId, p)));
-  svg.append(lines, ...discs.map((d) => lighting(svg, groupBubble(d), d.c)));
-  const scroller = el('div', { class: 'scroller', tabindex: '0', role: 'region',
-    'aria-label': "Map of the topic's groups, scrolls sideways on a narrow screen" });
+  svg.append(lines, ...discs.map((d) => lighting(svg, groupBubble(kind)(d), d.c)));
+  const scroller = el('div', { class: 'scroller', tabindex: '0', role: 'region', 'aria-label': kind.label });
   scroller.append(svg);
   const figure = el('figure');
   const grouped = groups.reduce((n, g) => n + g.size, 0);
-  figure.append(scroller, el('figcaption', { id: 'topic-map-caption' },
-    'Each circle is a group of works that cite the same papers, sized by its number of works. Circles close ' +
-    'together cite alike, and a line joins each group to the three it cites most alike. ' +
-    `${grouped} of the ${worksOf(found)} found are in a group of five or more.`));
+  figure.append(scroller, el('figcaption', { id: kind.caption }, kind.says(grouped, found)));
   return figure;
 };
 
-const alikeGroups = (groups, g) => {
-  const line = el('div', { class: 'meta' }, 'Cites most alike: ');
-  g.near.forEach((n, i) => line.append(i ? '; ' : '', el('a', { href: `#t${n.id}` }, groups[n.id].name.slice(0, 3).join(', '))));
+const alikeGroups = (groups, g, kind) => {
+  const line = el('div', { class: 'meta' }, kind.alike);
+  g.near.forEach((n, i) => line.append(i ? '; ' : '',
+    el('a', { href: `#${kind.prefix}${n.id}` }, groups[n.id].name.slice(0, 3).join(kind.join))));
   return line;
 };
 
+const groupHead = (groups, g, kind) => [el('div', { class: 'name' }, g.name.join(kind.join)),
+  el('div', { class: 'meta' }, kind.count(g.size)), ...(g.near.length ? [alikeGroups(groups, g, kind)] : [])];
+
 const groupCard = (groups) => (g) => {
   const li = el('li', { id: `t${g.id}` });
-  li.append(el('div', { class: 'name' }, g.name.join(', ')), el('div', { class: 'meta' }, worksOf(g.size)),
-    ...(g.near.length ? [alikeGroups(groups, g)] : []),
+  li.append(...groupHead(groups, g, TOPIC),
     fold('Reading order', listOr(steps(ordered(foundations(g.counts, g.records)), g.counts),
       step('in this group'), 'None of its works cites another work.')),
     fold('Most-cited works', listOf(mostCited(g.works), starter)));
@@ -530,7 +569,7 @@ const groupsPart = (groups, found) => {
   const wrap = el('div');
   const cards = el('ol', { class: 'subfields' });
   cards.append(...groups.map(groupCard(groups)));
-  wrap.append(groupMap(groups, found), cards);
+  wrap.append(groupMap(groups, found, TOPIC), cards);
   return wrap;
 };
 
@@ -574,6 +613,58 @@ $('topic-form').addEventListener('submit', (event) => {
   readTopic(text);
 });
 
+// ---- A subject's books ----------------------------------------------------
+
+const sayBooks = (text, error = false) => {
+  $('books-status').className = error ? 'error' : '';
+  $('books-status').textContent = text;
+};
+
+const book = (b) => {
+  const li = el('li');
+  const facts = [b.by, b.year, `${b.editions} editions`].filter(Boolean).join(', ');
+  li.append(el('a', { href: b.url }, b.title), el('span', { class: 'meta' }, ` (${facts})`));
+  return li;
+};
+
+const bookCard = (groups) => (g) => {
+  const li = el('li', { id: `b${g.id}` });
+  li.append(...groupHead(groups, g, BOOKS), fold('Books with the most editions', listOf(topBooks(g.works), book)));
+  return li;
+};
+
+const drawBooks = (key, books, groups) => {
+  const cards = el('ol', { class: 'subfields' });
+  cards.append(...groups.map(bookCard(groups)));
+  $('books-path').replaceChildren(el('h3', {}, subjectName(key)),
+    el('p', { class: 'meta' }, `The ${booksOf(books.length)} under it on Open Library with the most editions.`),
+    ...(groups.length ? [groupMap(groups, books.length, BOOKS), cards]
+      : [el('p', { class: 'meta' }, 'Its books share too few subjects to form a group of five.')]));
+};
+
+// A subject asked while an earlier one is still being read replaces it.
+let shelved = 0;
+const readBooks = async (text) => {
+  const run = ++shelved;
+  try {
+    const key = subjectKey(text);
+    window.history.replaceState(null, '', booksSearch(window.location.search, key));
+    sayBooks('Asking Open Library…');
+    const books = (await getJson(booksUrl(key))).docs;
+    if (!books.length) throw new Error(`Open Library has no books under the subject ${subjectName(key)}`);
+    if (run !== shelved) return;
+    sayBooks('');
+    drawBooks(key, books, bookMap(books));
+  } catch (e) {
+    if (run === shelved) sayBooks(`No groups: ${e.message}.`, true);
+  }
+};
+
+$('books-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  readBooks($('books-subject').value);
+});
+
 // ---- Start ---------------------------------------------------------------
 
 const describe = (m) => {
@@ -606,6 +697,8 @@ Promise.resolve(window.location.search).then((search) => Promise.all([getJson(ma
     $('sample').disabled = false; $('bibtex').disabled = false;
     const topic = new URLSearchParams(window.location.search).get('topic');
     if (topic) { $('topic').value = topic; readTopic(topic); }
+    const books = new URLSearchParams(window.location.search).get('books');
+    if (books) { $('books-subject').value = books.replaceAll('_', ' '); readBooks(books); }
   })
   .catch((e) => say(`The map could not be loaded (${e.message}). Reload the page to try again.`, true));
 </script>

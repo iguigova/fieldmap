@@ -350,15 +350,17 @@ const unit = (weights) => {
 
 const cosine = (a, b) => total([...a].map(([k, x]) => x * (b.get(k) ?? 0)));
 
-// Each work's citations, weighted by how rare each is among the works, at unit
-// length. A work cited by only one of them links nothing, and one cited by
-// half or more links nearly everything, so both are left out.
-export const couplingVectors = (works) => {
-  const sets = works.map((w) => [...new Set(w.referenced_works.map(shortId))]);
+// Each item's keys, weighted by how rare each is among the items, at unit
+// length. A key only one item holds links nothing, and one half or more hold
+// links nearly everything, so both are left out.
+export const rarityVectors = (sets) => {
   const df = counted(sets.flat());
-  const shared = (r) => df.get(r) >= 2 && df.get(r) * 2 < works.length;
-  return sets.map((refs) => unit(new Map(refs.filter(shared).map((r) => [r, Math.log(works.length / df.get(r))]))));
+  const shared = (r) => df.get(r) >= 2 && df.get(r) * 2 < sets.length;
+  return sets.map((keys) => unit(new Map(keys.filter(shared).map((r) => [r, Math.log(sets.length / df.get(r))]))));
 };
+
+// Each work's citations, as rarity vectors.
+export const couplingVectors = (works) => rarityVectors(works.map((w) => [...new Set(w.referenced_works.map(shortId))]));
 
 // Each work's links: every other work it shares a citation with, by the
 // cosine of their vectors, summed over the citations they share.
@@ -456,10 +458,12 @@ export const pickName = (ranked) =>
 // citations, so a word in every title tells no group apart and is left out. A
 // term in two or more of the group's titles comes first, then the higher
 // score, then the alphabet.
-export const groupNames = (stopWords, titles, groups) => {
-  const terms = titles.map((t) => titleTerms(stopWords, t ?? ''));
+export const groupNames = (stopWords, titles, groups) => namesOf(titles.map((t) => titleTerms(stopWords, t ?? '')), groups);
+
+// Each group's name from its items' terms, scored as groupNames says.
+export const namesOf = (terms, groups) => {
   const df = counted(terms.flatMap((ts) => [...new Set(ts)]));
-  const weight = (t) => Math.log(titles.length / df.get(t));
+  const weight = (t) => Math.log(terms.length / df.get(t));
   return groups.map((g) => {
     const c = counted(g.flatMap((i) => terms[i]));
     const score = (t) => c.get(t) * weight(t);
@@ -523,20 +527,82 @@ export const nearestGroups = (alike) => alike.map((row, i) => row.map((s, id) =>
   .filter(({ id, s }) => id !== i && s > 0).toSorted((a, b) => b.s - a.s)
   .slice(0, NEIGHBOURS).map(({ id }) => ({ id })));
 
-// A topic's groups as a field map's subfields are: name, size, place and
-// nearest, with the works in each.
-export const topicMap = (stopWords, works) => {
-  const vectors = couplingVectors(works);
+// Items' groups as a field map's subfields are: name, size, place and
+// nearest, with the items in each. Each item has a rarity vector, which
+// groups and places it, and terms, which name its group.
+const smallMap = (vectors, terms, works) => {
   const groups = groupsOf(vectors);
   const centres = groups.map((g) => centroid(g.map((i) => vectors[i])));
   const alike = centres.map((a) => centres.map((b) => cosine(a, b)));
   const { x, y } = mds(alike.map((row) => row.map((s) => Math.sqrt(Math.max(0, 2 - 2 * s)))));
-  const names = groupNames(stopWords, works.map((w) => w.title), groups);
+  const names = namesOf(terms, groups);
   const near = nearestGroups(alike);
   return groups.map((g, id) => ({
     id, name: names[id].length ? names[id] : [`group ${id + 1}`], size: g.length, x: x[id], y: y[id], near: near[id], works: g.map((i) => works[i]),
   }));
 };
+
+// A topic's groups: works that cite the same papers, named by their titles.
+export const topicMap = (stopWords, works) =>
+  smallMap(couplingVectors(works), works.map((w) => titleTerms(stopWords, w.title ?? '')), works);
+
+// ---- Books: a subject's books on Open Library, grouped by their subjects ----
+
+const OPEN_LIBRARY = 'https://openlibrary.org';
+const BOOKS = 200;
+const BOOK_FIELDS = 'key,title,author_name,first_publish_year,edition_count,subject';
+// A cataloguer's key:value tag or reading level says nothing of what a book
+// is about.
+const MACHINE_TAG = /^[a-z_]+:|^reading level/;
+const SUBJECT_KEY = /^[a-z0-9_]+$/;
+const FICTION_SUFFIX = /, fiction$/;
+
+// Open Library's key for a subject as a reader types it.
+export const subjectKey = (text) => {
+  const key = text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_|_$/g, '');
+  if (!SUBJECT_KEY.test(key)) throw new Error('type a subject in letters and digits, such as science fiction');
+  return key;
+};
+
+// The subject a page address names with ?books=, or null.
+export const booksAsked = (search) => {
+  const text = new URLSearchParams(search).get('books');
+  return text ? subjectKey(text) : null;
+};
+
+// The page address that names a subject's books, keeping the map it shows.
+export const booksSearch = (search, key) => {
+  const params = new URLSearchParams(search);
+  params.set('books', key);
+  return `?${params}`;
+};
+
+// The subject's books with the most editions.
+export const booksUrl = (key) =>
+  `${OPEN_LIBRARY}/search.json?q=${encodeURIComponent(`subject_key:${key}`)}&fields=${BOOK_FIELDS}&sort=editions&limit=${BOOKS}`;
+
+export const subjectName = (key) => key.replaceAll('_', ' ');
+
+// A book's subjects, lower case, once each, less the cataloguer's tags. A
+// heading's ", fiction" is dropped, so "bears, fiction" and "bears" are one.
+export const bookTags = (book) => [...new Set((book.subject ?? [])
+  .map((t) => t.toLowerCase().trim().replace(FICTION_SUFFIX, '')))].filter((t) => t && !MACHINE_TAG.test(t));
+
+// Books' groups: books that share subjects, named by their most telling ones.
+export const bookMap = (books) => {
+  const tags = books.map(bookTags);
+  return smallMap(rarityVectors(tags), tags, books);
+};
+
+// A group's books with the most editions, as the page lists them.
+export const topBooks = (books) => books.toSorted((a, b) => b.edition_count - a.edition_count).slice(0, SHOWN)
+  .map((b) => ({
+    title: b.title,
+    url: `${OPEN_LIBRARY}${b.key}`,
+    by: (b.author_name ?? []).slice(0, 2).join(' and '),
+    year: b.first_publish_year ?? null,
+    editions: b.edition_count,
+  }));
 
 // ---- Reading order, as the page words it --------------------------------
 

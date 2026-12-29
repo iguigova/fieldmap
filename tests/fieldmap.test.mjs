@@ -9,6 +9,7 @@ import {
   otherFields, paperUrl, place, placedIn, placementText, readMap, recordsUrl, recurrence, refusal, reviewsUrl, sample, searchUrl, shortId, shortName,
   soft, steps, tally, titleTerms, toLookUp, topicAsk, topicCore, topicNew, topicReviews, topicSearch, venues, waiverText, yearBefore,
   NOTHING_SPENT, spend, spentText,
+  bookMap, bookTags, booksAsked, booksSearch, booksUrl, rarityVectors, subjectKey, subjectName, topBooks,
 } from '../fieldmap.js';
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
@@ -557,4 +558,67 @@ test('an answer without rate-limit headers costs nothing, and a path with none s
   assert.equal(spentText(NOTHING_SPENT), '');
   assert.equal(spentText({ used: 1, remaining: 5, limit: null }), '');
   assert.equal(spentText({ used: 1, remaining: null, limit: 1000 }), '');
+});
+
+// ---- Books ------------------------------------------------------------------
+
+const shelf = (tags, n, start = 0) => Array.from({ length: n }, (_, i) => ({
+  key: `/works/OL${start + i}W`, title: `Book ${start + i}`, author_name: ['A. Writer'],
+  first_publish_year: 1950 + i, edition_count: 10 + i, subject: ['Fiction', ...tags],
+}));
+
+test('a typed subject becomes the key Open Library files it under', () => {
+  assert.equal(subjectKey(' Science Fiction! '), 'science_fiction');
+  assert.equal(subjectKey('time  travel'), 'time_travel');
+  assert.equal(subjectKey('picture_books'), 'picture_books');
+  assert.throws(() => subjectKey('  '), /type a subject/);
+  assert.throws(() => subjectKey('ficción'), /type a subject/);
+});
+
+test('the page address names a subject with books=, keeping the map', () => {
+  assert.equal(booksAsked('?map=ecology&books=Picture%20books'), 'picture_books');
+  assert.equal(booksAsked('?map=ecology'), null);
+  assert.equal(booksSearch('?map=ecology', 'science_fiction'), '?map=ecology&books=science_fiction');
+  assert.equal(subjectName('picture_books'), 'picture books');
+});
+
+test("a subject's books are asked of Open Library by most editions, 200 of them", () => {
+  assert.equal(booksUrl('science_fiction'), 'https://openlibrary.org/search.json?q=subject_key%3Ascience_fiction' +
+    '&fields=key,title,author_name,first_publish_year,edition_count,subject&sort=editions&limit=200');
+});
+
+test("a book's tags are its subjects once each, less cataloguers' tags and a heading's fiction", () => {
+  assert.deepEqual(bookTags({ subject: ['Bears, fiction', 'Bears', 'award:caldecott_award', 'Reading Level-Grade 9',
+    'lexile_code:ad', ' Bedtime ', '', 'Time travel: paradoxes', 'Early reading level', 'Dogs, fiction, juvenile'] }),
+  ['bears', 'bedtime', 'time travel: paradoxes', 'early reading level', 'dogs, fiction, juvenile']);
+  assert.deepEqual(bookTags({}), []);
+});
+
+test('rarity vectors weigh a key by how few items hold it, leaving out the unshared and the common', () => {
+  const [first] = rarityVectors([['a', 'b', 'c'], ['a', 'b'], ['b'], ['d'], ['e']]);
+  assert.deepEqual([...first.keys()], ['a']);
+  assert.equal(first.get('a'), 1);
+});
+
+test('books that share subjects form a group named by its most telling subjects', () => {
+  const books = [...shelf(['Mars', 'Space opera'], 6), ...shelf(['Utopias', 'Dystopias'], 6, 6), ...shelf(['Robots'], 1, 12)];
+  const groups = bookMap(books);
+  assert.equal(groups.length, 2);
+  assert.deepEqual(groups.map((g) => g.name.slice(0, 2).toSorted()), [['mars', 'space opera'], ['dystopias', 'utopias']]);
+  assert.deepEqual(groups.map((g) => g.size), [6, 6]);
+});
+
+test("a group lists its five books with the most editions, linked to Open Library", () => {
+  const books = [...shelf(['Mars'], 6), { key: '/works/OL99W', title: 'Untold', edition_count: 1 }];
+  books[5].author_name = ['First Writer', 'Second Writer', 'Third Writer'];
+  assert.deepEqual(topBooks(books)[0], { title: 'Book 5', url: 'https://openlibrary.org/works/OL5W',
+    by: 'First Writer and Second Writer',
+    year: 1955, editions: 15 });
+  assert.equal(topBooks(books).length, 5);
+  assert.deepEqual(topBooks([books[6]]), [{ title: 'Untold', url: 'https://openlibrary.org/works/OL99W', by: '',
+    year: null, editions: 1 }]);
+});
+
+test('a work without a title gives its group no name terms', () => {
+  assert.deepEqual(groupNames(new Set(), [null, null, 'alpha beta'], [[0, 1]]), [[]]);
 });
