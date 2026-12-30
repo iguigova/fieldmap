@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import {
   FIELDS_URL, HEIGHT, WIDTH, afterText, candidates, citations, citedCounts, citersUrl, citingReviews, cleanDoi, coreWorks, entries,
-  feeText, foundations, layout, licenceText, links, lookupUrl, mapAsked, mostCited, newPapers, newPapersUrl, newSince, noReviewsText, ordered,
+  feeText, foundations, layout, licenceText, links, lookupUrl, mapAsked, mostCited, newPapers, newPapersUrl, newSince, noReviewsText, ordered, searchAsked, keeping, sweep, KEEP_MS,
   coupling, couplingVectors, groupNames, groupsOf, mds, nearestGroups, pickName, topicMap,
   paperUrl, place, placedIn, placementText, readMap, recordsUrl, recurrence, refusal, reviewsUrl, sample, searchUrl, shortId, shortName,
   soft, steps, tally, titleTerms, toLookUp, topicAsk, topicCore, topicNew, topicReviews, venues, waiverText, yearBefore,
@@ -339,13 +339,24 @@ test('a reading-order entry names the earlier entries it builds on', () => {
 });
 
 test('a page address names one map: a topic, else a subject, else a field', () => {
-  assert.deepEqual(mapAsked(''), { kind: 'field', url: 'data/biostatistics.json' });
-  assert.deepEqual(mapAsked('?map=ecology'), { kind: 'field', url: 'data/ecology.json' });
+  assert.deepEqual(mapAsked(''), { kind: 'field', slug: 'biostatistics', url: 'data/biostatistics.json' });
+  assert.deepEqual(mapAsked('?map=ecology'), { kind: 'field', slug: 'ecology', url: 'data/ecology.json' });
   assert.throws(() => mapAsked('?map=../x'), /no map is named "..\/x"/);
   assert.throws(() => mapAsked('?map=ecology/../x'), /no map is named/);
   assert.deepEqual(mapAsked('?map=ecology&books=Picture+books'), { kind: 'books', key: 'picture_books' });
   assert.deepEqual(mapAsked('?books=x&topic=+missing+data+'), { kind: 'topic', text: 'missing data' });
-  assert.deepEqual(mapAsked('?topic=+&map=ecology'), { kind: 'field', url: 'data/ecology.json' });
+  assert.deepEqual(mapAsked('?topic=+&map=ecology'), { kind: 'field', slug: 'ecology', url: 'data/ecology.json' });
+});
+
+test("the search box searches the shown map's source and holds what it was asked", () => {
+  const papers = { name: 'topic', label: 'Map a topic or a DOI', button: 'Map it' };
+  const books = { name: 'books', label: 'Map books on a subject', button: 'Map them' };
+  assert.deepEqual(searchAsked('?map=ecology'), { ...papers, value: '' });
+  assert.deepEqual(searchAsked(''), { ...papers, value: '' });
+  assert.deepEqual(searchAsked('?books=x&topic=+missing+data+'), { ...papers, value: 'missing data' });
+  assert.deepEqual(searchAsked('?map=ecology&books=science_fiction'), { ...books, value: 'science fiction' });
+  assert.deepEqual(searchAsked('?books=!!'), { ...books, value: '!!' });
+  assert.throws(() => mapAsked('?books=!!'), /type a subject/);
 });
 
 test('the index lists the built maps and the words every title is read without', () => {
@@ -534,8 +545,13 @@ test('a refusal says whether OpenAlex is busy or out of credits for today', () =
   const at = 'https://api.openalex.org/works?search=x';
   assert.equal(refusal({ url: at, status: 503, remaining: '806' }), 'HTTP 503: OpenAlex is busy, try again in a minute');
   assert.equal(refusal({ url: at, status: 429, remaining: null }), 'HTTP 429: OpenAlex is busy, try again in a minute');
-  assert.equal(refusal({ url: at, status: 429, remaining: '0' }),
-    "HTTP 429: today's free OpenAlex credits are spent until midnight UTC");
+  const tooFew = "HTTP 429: too few of today's free OpenAlex credits are left; they renew at midnight UTC";
+  assert.equal(refusal({ url: at, status: 429, remaining: '0' }), tooFew);
+  assert.equal(refusal({ url: at, status: 429, remaining: '0', required: null }), tooFew);
+  assert.equal(refusal({ url: at, status: 429, remaining: '3', required: '10' }), tooFew);
+  assert.equal(refusal({ url: at, status: 429, remaining: '10', required: '10' }),
+    'HTTP 429: OpenAlex is busy, try again in a minute');
+  assert.equal(refusal({ url: at, status: 429, remaining: '1' }), 'HTTP 429: OpenAlex is busy, try again in a minute');
   assert.equal(refusal({ url: at, status: 404, remaining: '806' }), 'HTTP 404');
   assert.equal(refusal({ url: 'data/biostatistics.json', status: 503, remaining: '0' }), 'HTTP 503');
 });
@@ -717,4 +733,60 @@ test('a sample reading log reads the most-published books of the larger half of 
   const sampled = bookSample(groups);
   assert.deepEqual(sampled.map((b) => b.key), ['/works/OL5W', '/works/OL4W', '/works/OL3W', '/works/OL10W', '/works/OL9W', '/works/OL8W']);
   assert.deepEqual(sampled[0], { key: '/works/OL5W', title: 'Book 5', author: '', isbns: [], subjects: [] });
+});
+
+// A Cache API store held in memory: answers keyed by address.
+const memoryStore = () => {
+  const answers = new Map();
+  return {
+    answers,
+    match: async (url) => answers.get(url)?.clone(),
+    put: async (url, response) => { answers.set(url, response); },
+    keys: async () => [...answers.keys()].map((url) => ({ url })),
+    delete: async (request) => answers.delete(request.url),
+  };
+};
+
+const SOURCE = 'https://api.openalex.org/works?search=x';
+const BOOKS_ANSWER = 'https://openlibrary.org/search.json?q=x';
+
+test("a source's answer is asked once a day and the page's own files every time", async () => {
+  const store = memoryStore();
+  const asked = [];
+  const getJson = async (url, heard) => { asked.push(url); heard?.('heard'); return { url, n: asked.length }; };
+  const heard = [];
+  const today = keeping(store, 0, getJson);
+  assert.deepEqual(await today(SOURCE, (h) => heard.push(h)), { url: SOURCE, n: 1 });
+  assert.deepEqual(await today(SOURCE, (h) => heard.push(h)), { url: SOURCE, n: 1 });
+  assert.deepEqual(await today(BOOKS_ANSWER), { url: BOOKS_ANSWER, n: 2 });
+  assert.deepEqual(await today(BOOKS_ANSWER), { url: BOOKS_ANSWER, n: 2 });
+  assert.deepEqual(await today(FIELDS_URL), { url: FIELDS_URL, n: 3 });
+  assert.deepEqual(await today(FIELDS_URL), { url: FIELDS_URL, n: 4 });
+  assert.deepEqual(heard, ['heard']);
+  assert.deepEqual([...store.answers.keys()], [SOURCE, BOOKS_ANSWER]);
+  assert.deepEqual(await keeping(store, KEEP_MS - 1, getJson)(SOURCE), { url: SOURCE, n: 1 });
+  assert.deepEqual(await keeping(store, KEEP_MS, getJson)(SOURCE), { url: SOURCE, n: 5 });
+  assert.deepEqual(await keeping(store, KEEP_MS + 1, getJson)(SOURCE), { url: SOURCE, n: 5 });
+});
+
+test('an answer is kept for one day', () => {
+  assert.equal(KEEP_MS, 86_400_000);
+});
+
+test('a refused answer is not kept', async () => {
+  const store = memoryStore();
+  const refused = keeping(store, 0, async () => { throw new Error('HTTP 429'); });
+  await assert.rejects(refused(SOURCE), /HTTP 429/);
+  assert.equal(store.answers.size, 0);
+});
+
+test('the sweep takes out the answers past their day and keeps the rest', async () => {
+  const store = memoryStore();
+  const getJson = async (url) => ({ url });
+  await keeping(store, 0, getJson)(SOURCE);
+  await keeping(store, 10, getJson)(BOOKS_ANSWER);
+  await sweep(store, KEEP_MS + 5);
+  assert.deepEqual([...store.answers.keys()], [BOOKS_ANSWER]);
+  await sweep(store, KEEP_MS + 10);
+  assert.equal(store.answers.size, 0);
 });

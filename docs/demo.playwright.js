@@ -78,9 +78,9 @@ async (page) => {
   await click('#lists details summary');            // a gap's papers to start with
   await hold(30);
   await scrollTo('header', 16, 40);                 // a topic, mapped in the same place
-  await click('#topic');
-  for (const ch of TOPIC) { await page.locator('#topic').press(ch === ' ' ? 'Space' : ch); await shot(); }
-  await click('#topic + button');
+  await click('#search');
+  for (const ch of TOPIC) { await page.locator('#search').press(ch === ' ' ? 'Space' : ch); await shot(); }
+  await click('#search-button');
   await page.waitForSelector('#topic-path h3', { timeout: 60000 });
   await addCursor();
   await hold(30);

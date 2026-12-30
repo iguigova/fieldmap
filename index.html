@@ -59,14 +59,9 @@
         <p class="meta"><span class="pick">Books:</span> <span id="book-links"><a
           href="?books=science_fiction">science fiction</a> · <a href="?books=picture_books">picture books</a></span></p>
         <form class="controls" method="get">
-          <label for="topic">A topic or a DOI</label>
-          <input id="topic" type="search" name="topic" autocomplete="off">
-          <button type="submit">Map it</button>
-        </form>
-        <form class="controls" method="get">
-          <label for="books-subject">Books on a subject</label>
-          <input id="books-subject" type="search" name="books" autocomplete="off">
-          <button type="submit">Map them</button>
+          <label for="search" id="search-label">Map a topic or a DOI</label>
+          <input id="search" type="search" name="topic" autocomplete="off">
+          <button type="submit" id="search-button">Map it</button>
         </form>
       </nav>
     </div>
@@ -157,7 +152,7 @@
           tellingly, kept when they place in the subfield by what they cite.</p>
         <p data-for="topic">A topic's map comes from one page of OpenAlex's search for it, or from a paper and
           the works citing it, which your browser asks OpenAlex for, on the free credits it gives your
-          connection each day. Its reading order is the ten works those cite most, ordered the same
+          connection each day, and keeps for a day, so reopening the map costs none. Its reading order is the ten works those cite most, ordered the same
           way. Its reviews are those a topic's search found, then any other review it holds or that cites
           at least two of the five works it cites most, and its new papers are the works from the last twelve months citing
           at least two of those five. Either list puts the works citing more of the five first.</p>
@@ -206,7 +201,7 @@
 import {
   FIELDS_URL, HEIGHT, WIDTH, afterText, candidates, citations, citedCounts, citersUrl, citingReviews, coreWorks,
   entries, feeText, foundations, layout, licenceText, links, mapAsked, mostCited, newPapers, newPapersUrl, newSince,
-  noReviewsText, ordered, paperUrl, place, placementText, readMap, recordsUrl, recurrence, refusal, reviewsUrl, sample,
+  keeping, noReviewsText, ordered, searchAsked, sweep, paperUrl, place, placementText, readMap, recordsUrl, recurrence, refusal, reviewsUrl, sample,
   searchUrl, shortId, soft, spend, spentText, steps, tally, toLookUp, topicAsk, topicCore, topicMap, topicNew,
   topicReviews, venues, waiverText, yearBefore, NOTHING_SPENT,
   bookMap, bookSample, booksUrl, isbnLookup, isbnsToLookUp, placeBook, readingLog, shelfOf, subjectName, topBooks,
@@ -230,13 +225,27 @@ const svgEl = (tag, attrs = {}, text) => {
   if (text !== undefined) node.textContent = text;
   return node;
 };
-const getJson = async (url, heard = () => {}) => {
+const fetchJson = async (url, heard = () => {}) => {
   const response = await fetch(url);
   const remaining = response.headers.get('x-ratelimit-remaining');
-  if (!response.ok) throw new Error(refusal({ url, status: response.status, remaining }));
+  const required = response.headers.get('x-ratelimit-credits-required');
+  if (!response.ok) throw new Error(refusal({ url, status: response.status, remaining, required }));
   heard(response.headers);
   return response.json();
 };
+// A browser that keeps no answers, as on a page opened from a file or in some
+// private windows, still draws every map: it asks the sources each time.
+const openStore = async () => {
+  try {
+    return globalThis.caches ? await caches.open('fieldmap-answers') : null;
+  } catch (e) {
+    console.warn(`Fieldmap keeps no answers in this browser: ${e.message}`);
+    return null;
+  }
+};
+const store = await openStore();
+const opened = Date.now();
+const getJson = store ? keeping(store, opened, fetchJson) : fetchJson;
 const today = () => new Date().toISOString().slice(0, 10);
 const yours = (n) => (n ? `${n} of yours` : 'a gap: none of yours');
 const counted = (one, many) => (n) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
@@ -640,15 +649,21 @@ const showKind = (kind) => document.querySelectorAll('[data-for]').forEach((node
   node.hidden = !node.dataset.for.split(' ').includes(kind);
 });
 
-const linkMaps = (index, ask) => {
-  index.maps.forEach((f, i) => {
-    const link = el('a', { href: `?map=${f.slug}` }, f.name);
-    if (ask.url === `data/${f.slug}.json`) link.setAttribute('aria-current', 'page');
-    $('field-links').append(i ? ' · ' : '', link);
-  });
-  document.querySelectorAll('#book-links a').forEach((link) => {
-    if (link.getAttribute('href') === `?books=${ask.key}`) link.setAttribute('aria-current', 'page');
-  });
+const linkMaps = (index) => index.maps.forEach((f, i) => {
+  $('field-links').append(i ? ' · ' : '', el('a', { href: `?map=${f.slug}` }, f.name));
+});
+
+// The picker's link to the map on show, when it has one: a topic has none.
+const HREFS = { field: (ask) => `?map=${ask.slug}`, books: (ask) => `?books=${ask.key}`, topic: () => null };
+const markShown = (ask) => document.querySelectorAll('#picker a').forEach((link) => {
+  if (link.getAttribute('href') === HREFS[ask.kind](ask)) link.setAttribute('aria-current', 'page');
+});
+
+const showSearch = (search) => {
+  $('search-label').textContent = search.label;
+  $('search').name = search.name;
+  $('search').value = search.value;
+  $('search-button').textContent = search.button;
 };
 
 const show = (v) => {
@@ -679,7 +694,6 @@ const show = (v) => {
 const openField = async (ask, index) => show(fieldView(await getJson(ask.url), index));
 
 const openTopic = async (ask, index) => {
-  $('topic').value = ask.text;
   const since = yearBefore(today());
   let spent = NOTHING_SPENT;
   const get = (url) => getJson(url, (headers) => { spent = spend(spent, headers); });
@@ -692,7 +706,6 @@ const openTopic = async (ask, index) => {
 };
 
 const openBooks = async (ask) => {
-  $('books-subject').value = subjectName(ask.key);
   if (window.location.search !== `?books=${ask.key}`) window.history.replaceState(null, '', `?books=${ask.key}`);
   sayMap('Asking Open Library…');
   const books = (await getJson(booksUrl(ask.key))).docs;
@@ -703,12 +716,16 @@ const openBooks = async (ask) => {
 const OPEN = { field: openField, topic: openTopic, books: openBooks };
 
 $('map').setAttribute('viewBox', `0 0 ${WIDTH} ${HEIGHT}`);
+// Clearing old answers is housekeeping, so a failure leaves the map be.
+if (store) sweep(store, opened).catch((e) => console.warn(`Fieldmap left old answers: ${e.message}`));
 (async () => {
   try {
-    const ask = mapAsked(window.location.search);
-    showKind(ask.kind);
+    showSearch(searchAsked(window.location.search));
     const index = await getJson(FIELDS_URL);
-    linkMaps(index, ask);
+    linkMaps(index);
+    const ask = mapAsked(window.location.search);
+    markShown(ask);
+    showKind(ask.kind);
     await OPEN[ask.kind](ask, index);
   } catch (e) {
     showKind('none');

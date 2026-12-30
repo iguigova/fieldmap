@@ -61,15 +61,54 @@ export const sample = (fieldMap) => [...fieldMap.clusters]
 
 // ---- A refused request, in the reader's words -----------------------------
 
-// OpenAlex answers 429 when a connection's free daily credits are spent or it
-// pauses keyless search, and 503 while it recovers from load; its remaining
-// credits tell the two apart, and they renew at midnight UTC.
+// OpenAlex answers 429 when a connection has fewer free daily credits left
+// than a request costs or it pauses keyless search, and 503 while it recovers
+// from load; the credits left and the cost tell them apart, and the credits
+// renew at midnight UTC. An answer that states no cost cost one credit.
 const BUSY = [429, 503];
 
-export const refusal = ({ url, status, remaining }) => {
+const tooFew = (remaining, required) => remaining !== null && Number(remaining) < Number(required ?? 1);
+
+export const refusal = ({ url, status, remaining, required }) => {
   if (!url.startsWith(OPENALEX)) return `HTTP ${status}`;
-  if (remaining === '0') return `HTTP ${status}: today's free OpenAlex credits are spent until midnight UTC`;
+  if (tooFew(remaining, required)) {
+    return `HTTP ${status}: too few of today's free OpenAlex credits are left; they renew at midnight UTC`;
+  }
   return BUSY.includes(status) ? `HTTP ${status}: OpenAlex is busy, try again in a minute` : `HTTP ${status}`;
+};
+
+// ---- Keeping the sources' answers a day in the visitor's browser -----------
+
+// Reopening a map spends none of the visitor's OpenAlex credits, and an
+// answer older than a day is asked again, so a day's new papers show. The
+// page's own files are never kept: a rebuilt map shows at once.
+export const KEEP_MS = 24 * 60 * 60 * 1000;
+
+const isSourceUrl = (url) => url.startsWith(OPENALEX) || url.startsWith(OPEN_LIBRARY);
+
+const isFresh = (now, entry) => now - entry.stored < KEEP_MS;
+
+const keptJson = async (store, now, url) => {
+  const kept = await store.match(url);
+  const entry = kept && await kept.json();
+  return entry && isFresh(now, entry) ? { json: entry.json } : null;
+};
+
+// A getJson that answers from the store when it can and stores what it asks.
+export const keeping = (store, now, getJson) => async (url, heard) => {
+  if (!isSourceUrl(url)) return getJson(url, heard);
+  const kept = await keptJson(store, now, url);
+  if (kept) return kept.json;
+  const json = await getJson(url, heard);
+  await store.put(url, new Response(JSON.stringify({ stored: now, json })));
+  return json;
+};
+
+// Answers past their day leave the store, so it holds one day's maps at most.
+export const sweep = async (store, now) => {
+  for (const request of await store.keys()) {
+    if (!await keptJson(store, now, request.url)) await store.delete(request);
+  }
 };
 
 // ---- What a reading path cost, from the headers of OpenAlex's answers ------
@@ -139,15 +178,43 @@ const mapUrl = (name) => {
   return `data/${name}.json`;
 };
 
-// The one map a page address names: ?topic=<text>, else ?books=<subject>,
-// else ?map=<field>, else the default field.
-export const mapAsked = (search) => {
+// The one map a page address names, as typed: ?topic=<text>, else
+// ?books=<subject>, else ?map=<field>, else the default field.
+const asked = (search) => {
   const params = new URLSearchParams(search);
   const topic = params.get('topic')?.trim();
   if (topic) return { kind: 'topic', text: topic };
   const books = params.get('books');
-  if (books) return { kind: 'books', key: subjectKey(books) };
-  return { kind: 'field', url: mapUrl(params.get('map') ?? DEFAULT_MAP) };
+  if (books) return { kind: 'books', text: books };
+  return { kind: 'field', text: params.get('map') ?? DEFAULT_MAP };
+};
+
+const MAPS = {
+  topic: (ask) => ask,
+  books: (ask) => ({ kind: 'books', key: subjectKey(ask.text) }),
+  field: (ask) => ({ kind: 'field', slug: ask.text, url: mapUrl(ask.text) }),
+};
+
+export const mapAsked = (search) => {
+  const ask = asked(search);
+  return MAPS[ask.kind](ask);
+};
+
+// The page's one search box searches the source of the map on show: papers on
+// a field's or a topic's map, books on a subject's. It holds what the map was
+// asked for, even when the address names no map that can be drawn.
+const PAPERS_SEARCH = { name: 'topic', label: 'Map a topic or a DOI', button: 'Map it' };
+const BOOKS_SEARCH = { name: 'books', label: 'Map books on a subject', button: 'Map them' };
+
+const SEARCHES = {
+  topic: (ask) => ({ ...PAPERS_SEARCH, value: ask.text }),
+  books: (ask) => ({ ...BOOKS_SEARCH, value: subjectName(ask.text) }),
+  field: () => ({ ...PAPERS_SEARCH, value: '' }),
+};
+
+export const searchAsked = (search) => {
+  const ask = asked(search);
+  return SEARCHES[ask.kind](ask);
 };
 
 // What a subfield's own reviews say when it has none: a map whose journals

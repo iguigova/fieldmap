@@ -45,11 +45,11 @@ test('the demo opens the fieldmap folder of whatever address the page is at', as
 test('the demo maps a topic and then a subject\'s books, in the same place, waiting for each', async () => {
   const { page, calls } = fakePage('http://127.0.0.1:9999/');
   await walk(page);
-  const keys = calls.filter(([kind, selector]) => kind === 'press' && selector === '#topic').map(([, , key]) => key);
+  const keys = calls.filter(([kind, selector]) => kind === 'press' && selector === '#search').map(([, , key]) => key);
   assert.equal(keys.join(''), 'missingSpacedataSpaceimputation');
   const seen = calls.map((c) => JSON.stringify(c));
   const steps = [
-    ['scroll', 'header'], ['click', '#topic'], ['click', '#topic + button'], ['wait', '#topic-path h3', { timeout: 60000 }],
+    ['scroll', 'header'], ['click', '#search'], ['click', '#search-button'], ['wait', '#topic-path h3', { timeout: 60000 }],
     ['scroll', '#topic-path'], ['click', '#book-links a'], ['wait', '#map a', { timeout: 60000 }], ['click', '#sample'],
     ['click', '.theme-switch'],
   ].reduce((found, step) => [...found, seen.indexOf(JSON.stringify(step), (found.at(-1) ?? -1) + 1)], []);

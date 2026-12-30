@@ -80,8 +80,13 @@ The page counts its visits with Google Analytics, which sets cookies.
 It sends each page's address, which names the map: the field, the topic
 typed or the subject. It sends nothing from the file.
 
-For a topic outside these fields, type it, or a paper's DOI, into *A
-topic or a DOI* under the page's title and choose *Map it*. The page asks
+The page has one search box under its title, and it searches the source
+of the map on show: papers on a field's or a topic's map, books on a
+subject's. To search the other source, open one of its maps first, a
+field or a subject under *Books*.
+
+For a topic outside these fields, type it, or a paper's DOI, into *Map a
+topic or a DOI* on a field's or a topic's map and choose *Map it*. The page asks
 OpenAlex for the works on it and draws their groups as the map, grouped
 by the papers they cite, with a card per group giving its reading order
 and most-cited works. *Its reading path* lists its reviews to start with,
@@ -91,8 +96,8 @@ twelve months. The address names the topic, as in
 so a topic's map can be shared as a link. A topic's map takes no reading
 list.
 
-For books, pick a subject under *Books*, or type one into *Books on a
-subject* and choose *Map them*. The page asks
+For books, pick a subject under *Books*, or type one into *Map books on
+a subject* on a subject's map and choose *Map them*. The page asks
 [Open Library](https://openlibrary.org) for the 200 books under it with
 the most editions and draws their groups as the map, grouped by the
 subjects they share, with a card per group listing its most-published
@@ -122,6 +127,12 @@ credits a day, and each answer states what it cost, what is left and the
 daily allowance in its `X-RateLimit-Credits-Used`, `X-RateLimit-Remaining`
 and `X-RateLimit-Limit` headers; the page adds them up and says under a
 reading path how many it used and how many are left.
+
+The browser keeps each answer from OpenAlex and Open Library for a day, so
+reopening a map spends no credits, and a reading path drawn wholly from
+kept answers states no cost. A field's own map file is read afresh each
+time, so a rebuilt map shows at once. A browser that keeps nothing, such
+as one opening the page from a file, asks the sources each time.
 
 - **Works:** one page of 200 from OpenAlex's search for the topic,
   articles and reviews, in the order it ranks them; for a DOI, the paper
