@@ -68,7 +68,9 @@ switch turns the page dark.](docs/demo.gif)
    DOAJ lists it, its licences and whether it waives the fee. Each fact
    links to its source, and the heading gives the day they were fetched.
 
-*Try a sample reading list* shows the same thing without a library.
+*Try it with a sample reader* shows the same thing without a library: it
+lays on the first three papers to start with in each of the eight largest
+subfields, and the line under the button says so.
 
 The file is read in the browser. Only the DOIs of papers that aren't on the
 map leave it: they are sent to [OpenAlex](https://openalex.org) to look up
@@ -80,13 +82,14 @@ The page counts its visits with Google Analytics, which sets cookies.
 It sends each page's address, which names the map: the field, the topic
 typed or the subject. It sends nothing from the file.
 
-The page has one search box under its title, and it searches the source
-of the map on show: papers on a field's or a topic's map, books on a
-subject's. To search the other source, open one of its maps first, a
-field or a subject under *Books*.
+The links under the title open the maps already chosen. The one search
+box below them maps something new from the source of the map on show:
+papers on a field's or a topic's map, books on a subject's. It starts
+empty, and a line under it says what it searches. To search the other
+source, open one of its maps first, a field or a subject under *Books*.
 
-For a topic outside these fields, type it, or a paper's DOI, into *Map a
-topic or a DOI* on a field's or a topic's map and choose *Map it*. The page asks
+For a topic outside these fields, type it, or a paper's DOI, into *Or map
+your own topic* on a field's or a topic's map and choose *Map it*. The page asks
 OpenAlex for the works on it and draws their groups as the map, grouped
 by the papers they cite, with a card per group giving its reading order
 and most-cited works. *Its reading path* lists its reviews to start with,
@@ -96,8 +99,8 @@ twelve months. The address names the topic, as in
 so a topic's map can be shared as a link. A topic's map takes no reading
 list.
 
-For books, pick a subject under *Books*, or type one into *Map books on
-a subject* on a subject's map and choose *Map them*. The page asks
+For books, pick a subject under *Books*, or type one into *Or map another
+subject* on a subject's map and choose *Map it*. The page asks
 [Open Library](https://openlibrary.org) for the 200 books under it with
 the most editions and draws their groups as the map, grouped by the
 subjects they share, with a card per group listing its most-published
@@ -105,8 +108,8 @@ books. The address names the subject, as in
 [`?books=science_fiction`](https://iguigova.github.io/fieldmap/?books=science_fiction).
 
 To lay your reading on a books map, export your books as a CSV file from
-Goodreads or Open Library and choose *Load a reading log*; *Try a sample
-reading list* shows the same thing without one. Only the books marked
+Goodreads or Open Library and choose *Load a reading log*; *Try it with a
+sample reader* shows the same thing without one. Only the books marked
 read count: Goodreads' *read* shelf and Open Library's *Already Read*.
 
 - **On the map:** a book whose Open Library work, or whose title and
@@ -242,6 +245,9 @@ that builds it, with how much the subfields depend on chance.
 - A books map groups by Open Library's subjects, not by citations or
   content. Those subjects mix themes with formats and languages, such as
   *board books* and *spanish language*, so some groups are a format.
+  Some subjects are loose: on 2026-12-30, Open Library's most-published
+  books under *drama* included *Pride and Prejudice* and *A Christmas
+  Carol* beside *Hamlet*, so a drama map is not a map of plays.
 - It maps a field; it does not follow the citations to one paper. For
   that, [Semantic Scholar](https://www.semanticscholar.org) emails each
   new paper that cites one: open the paper's page and choose *Create

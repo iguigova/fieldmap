@@ -311,7 +311,7 @@ page, as a topic's map, `?topic=<text>`, does.
   subjects come from the map's own record of it, from Open Library's
   export, or from Open Library's search by its ISBNs, 50 to a request.
   A book that shares no weighted subject with any group is not placed.
-  The sample reading list reads the three books with the most editions
+  The sample reader has read the three books with the most editions
   in each of the larger half of the groups.
 
 On 2026-12-29, science fiction's six groups included *english science

@@ -4,12 +4,12 @@ import { test } from 'node:test';
 
 import {
   FIELDS_URL, HEIGHT, WIDTH, afterText, candidates, citations, citedCounts, citersUrl, citingReviews, cleanDoi, coreWorks, entries,
-  feeText, foundations, layout, licenceText, links, lookupUrl, mapAsked, mostCited, newPapers, newPapersUrl, newSince, noReviewsText, ordered, searchAsked, keeping, sweep, KEEP_MS,
+  feeText, foundations, sampleText, layout, licenceText, links, lookupUrl, mapAsked, mostCited, newPapers, newPapersUrl, newSince, noReviewsText, ordered, searchAsked, keeping, sweep, KEEP_MS,
   coupling, couplingVectors, groupNames, groupsOf, mds, nearestGroups, pickName, topicMap,
   paperUrl, place, placedIn, placementText, readMap, recordsUrl, recurrence, refusal, reviewsUrl, sample, searchUrl, shortId, shortName,
   soft, steps, tally, titleTerms, toLookUp, topicAsk, topicCore, topicNew, topicReviews, venues, waiverText, yearBefore,
   NOTHING_SPENT, spend, spentText,
-  bookMap, bookSample, bookTags, booksUrl, csvRows, isbnLookup, isbnUrl, isbnsToLookUp, placeBook, rarityVectors, rarityWeights,
+  bookMap, bookSample, bookSampleText, bookTags, booksUrl, csvRows, isbnLookup, isbnUrl, isbnsToLookUp, placeBook, rarityVectors, rarityWeights,
   readingLog, shelfOf, subjectKey, subjectName, topBooks,
 } from '../fieldmap.js';
 
@@ -78,6 +78,8 @@ test('the sample is the biggest clusters\' first three starters, as entries', ()
   const entriesOf = sample(FIELD_MAP);
   assert.equal(entriesOf.length, 6);
   assert.deepEqual(entriesOf[0], { doi: '10.1/01', title: 'missing 1' });
+  assert.equal(sampleText(), 'A sample reader, who has read the first 3 papers to start with in each of ' +
+    'the 8 largest subfields.');
 });
 
 test('only DOIs off the map that a filter can hold are looked up, once each', () => {
@@ -348,14 +350,18 @@ test('a page address names one map: a topic, else a subject, else a field', () =
   assert.deepEqual(mapAsked('?topic=+&map=ecology'), { kind: 'field', slug: 'ecology', url: 'data/ecology.json' });
 });
 
-test("the search box searches the shown map's source and holds what it was asked", () => {
-  const papers = { name: 'topic', label: 'Map a topic or a DOI', button: 'Map it' };
-  const books = { name: 'books', label: 'Map books on a subject', button: 'Map them' };
-  assert.deepEqual(searchAsked('?map=ecology'), { ...papers, value: '' });
-  assert.deepEqual(searchAsked(''), { ...papers, value: '' });
-  assert.deepEqual(searchAsked('?books=x&topic=+missing+data+'), { ...papers, value: 'missing data' });
-  assert.deepEqual(searchAsked('?map=ecology&books=science_fiction'), { ...books, value: 'science fiction' });
-  assert.deepEqual(searchAsked('?books=!!'), { ...books, value: '!!' });
+test("the search box maps something new from the shown map's source and starts empty", () => {
+  const papers = searchAsked('?map=ecology');
+  assert.deepEqual([papers.name, papers.label, papers.button], ['topic', 'Or map your own topic', 'Map it']);
+  assert.equal(papers.hint, 'OpenAlex is searched for the papers on it, such as missing data imputation, or for a ' +
+    'paper and those citing it, by its DOI.');
+  assert.equal(searchAsked(''), papers);
+  assert.equal(searchAsked('?books=x&topic=+missing+data+'), papers);
+  const books = searchAsked('?map=ecology&books=science_fiction');
+  assert.deepEqual([books.name, books.label, books.button], ['books', 'Or map another subject', 'Map it']);
+  assert.equal(books.hint, 'Open Library is asked for its books under that subject, such as dragons or space opera.');
+  assert.equal(searchAsked('?books=!!'), books);
+  assert.equal('value' in books, false);
   assert.throws(() => mapAsked('?books=!!'), /type a subject/);
 });
 
@@ -733,6 +739,8 @@ test('a sample reading log reads the most-published books of the larger half of 
   const sampled = bookSample(groups);
   assert.deepEqual(sampled.map((b) => b.key), ['/works/OL5W', '/works/OL4W', '/works/OL3W', '/works/OL10W', '/works/OL9W', '/works/OL8W']);
   assert.deepEqual(sampled[0], { key: '/works/OL5W', title: 'Book 5', author: '', isbns: [], subjects: [] });
+  assert.equal(bookSampleText(groups), 'A sample reader, who has read the 3 books with the most editions in each ' +
+    'of the 2 largest groups.');
 });
 
 // A Cache API store held in memory: answers keyed by address.

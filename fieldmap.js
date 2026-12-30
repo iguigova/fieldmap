@@ -53,6 +53,11 @@ export const entries = (text) => text.split(/@\w+\s*[{(]/).slice(1)
   .map((e) => ({ doi: cleanDoi(field(e, 'doi')), title: field(e, 'title') }))
   .filter((e) => e.doi || e.title);
 
+// A sample reader's papers: the first starters of the largest subfields, so
+// the rest show as gaps.
+export const sampleText = () => `A sample reader, who has read the first ${SAMPLE_PER_CLUSTER} papers to ` +
+  `start with in each of the ${SAMPLE_CLUSTERS} largest subfields.`;
+
 export const sample = (fieldMap) => [...fieldMap.clusters]
   .sort((a, b) => b.size - a.size)
   .slice(0, SAMPLE_CLUSTERS)
@@ -200,22 +205,22 @@ export const mapAsked = (search) => {
   return MAPS[ask.kind](ask);
 };
 
-// The page's one search box searches the source of the map on show: papers on
-// a field's or a topic's map, books on a subject's. It holds what the map was
-// asked for, even when the address names no map that can be drawn.
-const PAPERS_SEARCH = { name: 'topic', label: 'Map a topic or a DOI', button: 'Map it' };
-const BOOKS_SEARCH = { name: 'books', label: 'Map books on a subject', button: 'Map them' };
-
-const SEARCHES = {
-  topic: (ask) => ({ ...PAPERS_SEARCH, value: ask.text }),
-  books: (ask) => ({ ...BOOKS_SEARCH, value: subjectName(ask.text) }),
-  field: () => ({ ...PAPERS_SEARCH, value: '' }),
+// The page's one search box maps something new from the source of the map on
+// show: papers on a field's or a topic's map, books on a subject's. It starts
+// empty, since the title names the map on show.
+const PAPERS_SEARCH = {
+  name: 'topic', label: 'Or map your own topic', button: 'Map it',
+  hint: 'OpenAlex is searched for the papers on it, such as missing data imputation, or for a paper and ' +
+    'those citing it, by its DOI.',
+};
+const BOOKS_SEARCH = {
+  name: 'books', label: 'Or map another subject', button: 'Map it',
+  hint: 'Open Library is asked for its books under that subject, such as dragons or space opera.',
 };
 
-export const searchAsked = (search) => {
-  const ask = asked(search);
-  return SEARCHES[ask.kind](ask);
-};
+const SEARCHES = { topic: PAPERS_SEARCH, books: BOOKS_SEARCH, field: PAPERS_SEARCH };
+
+export const searchAsked = (search) => SEARCHES[asked(search).kind];
 
 // What a subfield's own reviews say when it has none: a map whose journals
 // publish no reviews says that, not that its reviews cite other subfields.
@@ -821,7 +826,12 @@ export const placeBook = (shelf, entry, found) => {
 
 // A sample reading log: the books with the most editions in the larger half
 // of the groups, so the smaller half show as gaps.
-export const bookSample = (groups) => groups.slice(0, Math.ceil(groups.length / 2))
+const sampledGroups = (groups) => Math.ceil(groups.length / 2);
+
+export const bookSampleText = (groups) => `A sample reader, who has read the ${SAMPLE_BOOKS} books with the ` +
+  `most editions in each of the ${sampledGroups(groups)} largest groups.`;
+
+export const bookSample = (groups) => groups.slice(0, sampledGroups(groups))
   .flatMap((g) => byEditions(g.works).slice(0, SAMPLE_BOOKS))
   .map((b) => ({ key: b.key, title: b.title, author: '', isbns: [], subjects: [] }));
 

@@ -60,8 +60,9 @@
           href="?books=science_fiction">science fiction</a> · <a href="?books=picture_books">picture books</a></span></p>
         <form class="controls" method="get">
           <label for="search" id="search-label">Map a topic or a DOI</label>
-          <input id="search" type="search" name="topic" autocomplete="off">
+          <input id="search" type="search" name="topic" autocomplete="off" aria-describedby="search-hint">
           <button type="submit" id="search-button">Map it</button>
+          <p class="meta" id="search-hint"></p>
         </form>
       </nav>
     </div>
@@ -79,8 +80,8 @@
           <br>
           <span class="key" data-for="field"><i>Italic name:</i> soft, found again in at most half the reruns</span>
           <span id="key" hidden>
-            <span class="key"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="var(--link)"/></svg>Filled, with a count: you have read it</span>
-            <span class="key"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="4 3"/></svg>Hollow, dashed: a gap</span>
+            <span class="key"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="var(--link)"/></svg>Filled: some of it read, the number says how many</span>
+            <span class="key"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="4 3"/></svg>Hollow, dashed: a gap, none of it read</span>
           </span>
         </figcaption>
       </figure>
@@ -98,7 +99,7 @@
         <h2>Lay your reading on it</h2>
         <div>
           <div class="controls">
-            <button id="sample" type="button" disabled>Try a sample reading list</button>
+            <button id="sample" type="button" disabled>Try it with a sample reader</button>
             <label for="reading" id="reading-label">Or load a file</label>
             <input id="reading" type="file" disabled>
           </div>
@@ -201,10 +202,10 @@
 import {
   FIELDS_URL, HEIGHT, WIDTH, afterText, candidates, citations, citedCounts, citersUrl, citingReviews, coreWorks,
   entries, feeText, foundations, layout, licenceText, links, mapAsked, mostCited, newPapers, newPapersUrl, newSince,
-  keeping, noReviewsText, ordered, searchAsked, sweep, paperUrl, place, placementText, readMap, recordsUrl, recurrence, refusal, reviewsUrl, sample,
+  keeping, noReviewsText, sampleText, ordered, searchAsked, sweep, paperUrl, place, placementText, readMap, recordsUrl, recurrence, refusal, reviewsUrl, sample,
   searchUrl, shortId, soft, spend, spentText, steps, tally, toLookUp, topicAsk, topicCore, topicMap, topicNew,
   topicReviews, venues, waiverText, yearBefore, NOTHING_SPENT,
-  bookMap, bookSample, booksUrl, isbnLookup, isbnsToLookUp, placeBook, readingLog, shelfOf, subjectName, topBooks,
+  bookMap, bookSample, bookSampleText, booksUrl, isbnLookup, isbnsToLookUp, placeBook, readingLog, shelfOf, subjectName, topBooks,
 } from './fieldmap.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -478,6 +479,7 @@ const fieldView = (m, index) => {
         '(.bib) and try again.',
     },
     sample: () => sample(fieldMap),
+  sampleText,
     place: placePapers,
     ways: WAYS,
     unreached: (n) => `OpenAlex could not be reached for ${n}, so those fell back to their title words.`,
@@ -596,6 +598,7 @@ const booksView = (key, books, groups) => ({
       'CSV and try again.',
   },
   sample: () => bookSample(groups),
+  sampleText: () => bookSampleText(groups),
   place: placeBooks(shelfOf(books, groups)),
   ways: BOOK_WAYS,
   unreached: (n) => `Open Library could not be reached for ${n} ISBNs, so those books were not placed.`,
@@ -615,11 +618,12 @@ const summary = (placed, unreached) => {
   const parts = Object.entries(view.ways).filter(([way]) => how(way)).map(([way, words]) => `${how(way)} ${words}`);
   const missed = unreached ? ` ${view.unreached(unreached)}` : '';
   return `${placed.length} ${view.items} read: ${parts.join(', ')}.${missed} ` +
-    `${gaps} of ${view.clusters.length} ${view.noun} are gaps.`;
+    `${gaps} of ${view.clusters.length} ${view.noun} are gaps: their circles are hollow and they are listed ` +
+    `first below, with ${view.items} to start with. A filled circle's number is how many were read in it.`;
 };
 
 // A file loaded while an earlier one is still being looked up replaces it.
-const overlay = async (read) => {
+const overlay = async (read, who = '') => {
   const run = ++latest;
   if (!read.length) {
     say(view.reading.empty, true);
@@ -627,7 +631,7 @@ const overlay = async (read) => {
   }
   const { placed, unreached } = await view.place(read);
   if (run !== latest) return;
-  say(summary(placed, unreached));
+  say(`${who}${summary(placed, unreached)}`);
   draw(tally(placed));
 };
 
@@ -635,7 +639,7 @@ $('reading').addEventListener('change', async (event) => {
   const file = event.target.files[0];
   if (file) overlay(view.reading.read(await file.text()));
 });
-$('sample').addEventListener('click', () => overlay(view.sample()));
+$('sample').addEventListener('click', () => overlay(view.sample(), `${view.sampleText()} `));
 
 // ---- Start ---------------------------------------------------------------
 
@@ -662,8 +666,8 @@ const markShown = (ask) => document.querySelectorAll('#picker a').forEach((link)
 const showSearch = (search) => {
   $('search-label').textContent = search.label;
   $('search').name = search.name;
-  $('search').value = search.value;
   $('search-button').textContent = search.button;
+  $('search-hint').textContent = search.hint;
 };
 
 const show = (v) => {
