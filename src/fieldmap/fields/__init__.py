@@ -12,6 +12,9 @@ SLUGS = (
     "theology",
     "physiology",
     "neuroscience",
+    "nutrition",
+    "economics",
+    "linguistics",
 )
 
 

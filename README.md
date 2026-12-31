@@ -13,6 +13,7 @@ with a map of each of these fields:
 - **[Biostatistics →](https://iguigova.github.io/fieldmap/)**
 - **[Ecology →](https://iguigova.github.io/fieldmap/?map=ecology)**
 - **[Epidemiology →](https://iguigova.github.io/fieldmap/?map=epidemiology)**
+- **[Physiology →](https://iguigova.github.io/fieldmap/?map=physiology)**
 - **[Psychology methods →](https://iguigova.github.io/fieldmap/?map=psychology-methods)**
 - **[Theology →](https://iguigova.github.io/fieldmap/?map=theology)**
 
@@ -265,8 +266,8 @@ request:
 - **Another field.** Each field is one file under `src/fieldmap/fields/`:
   its name, journals, years, number of groups, the subfields its check
   needs and, when one was found by hand, a note on its *Who* data. The
-  check's subfields come from the field's own society's list of units or
-  classes, written before its papers are fetched. A new
+  check's subfields come from an outside list of the field's units or
+  classes, such as its society's, written before its papers are fetched. A new
   field is a new file there and its slug in `SLUGS` in
   `src/fieldmap/fields/__init__.py`. The page loads `data/<slug>.json` for
   `?map=<slug>` in its address, biostatistics without one, and links every

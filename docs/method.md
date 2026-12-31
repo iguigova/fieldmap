@@ -10,6 +10,7 @@ What each field's map holds, and every step that builds it. The
 | Biostatistics | 8 | 11,276 | 40 |
 | Ecology | 10 | 19,650 | 40 |
 | Epidemiology | 8 | 15,092 | 40 |
+| Physiology | 12 | 23,883 | 40 |
 | Psychology methods | 11 | 7,070 | 40 |
 | Theology | 15 | 6,322 | 40 |
 
@@ -28,6 +29,12 @@ What each field's map holds, and every step that builds it. The
     Epidemiology, Journal of Clinical Epidemiology, Annals of
     Epidemiology, Journal of Epidemiology & Community Health and
     Paediatric and Perinatal Epidemiology.
+  - Physiology: The Journal of Physiology, Journal of Applied
+    Physiology, Experimental Physiology, Acta Physiologica, Pflügers
+    Archiv and the seven sections of the American Journal of Physiology:
+    Heart and Circulatory; Renal; Endocrinology and Metabolism; Lung
+    Cellular and Molecular; Regulatory, Integrative and Comparative;
+    Cell; and Gastrointestinal and Liver.
   - Psychology methods: Psychological Methods, Psychometrika,
     Multivariate Behavioral Research, Behavior Research Methods,
     Structural Equation Modeling, British Journal of Mathematical and
@@ -59,8 +66,8 @@ What each field's map holds, and every step that builds it. The
   affiliation or a fragment of the abstract. Each is placed by the works
   it cites, then by its title, and left off the map when neither matches: 501 of 555 are
   placed in biostatistics, 2,401 of 2,898 in ecology, 4,973 of 5,268 in
-  epidemiology, 1,330 of 1,371 in psychology methods and 1,169 of 1,295
-  in theology.
+  epidemiology, 2,545 of 2,910 in physiology, 1,330 of 1,371 in
+  psychology methods and 1,169 of 1,295 in theology.
 - **Placement:** a paper in the map's journals is matched by its DOI. Any
   other paper with a DOI is placed by the works it cites, as OpenAlex lists
   them. A paper whose citations match no subfield, or that has no DOI, is
@@ -68,8 +75,8 @@ What each field's map holds, and every step that builds it. The
   matches no subfield closely. On a fifth of each map's own papers, held
   back while the rest built the subfields, citations picked the paper's
   own subfield 69% of the time in biostatistics, 62% in ecology, 43% in
-  epidemiology, 66% in psychology methods and 29% in theology, and title
-  words 52%, 46%, 52%, 56% and 49%.
+  epidemiology, 56% in physiology, 66% in psychology methods and 29% in
+  theology, and title words 52%, 46%, 52%, 51%, 56% and 49%.
   Epidemiology's papers cite clinical work widely, and OpenAlex lists no
   references for a third of the International Journal of Epidemiology's.
   OpenAlex lists references for 3,632 of theology's 6,463 works, and
@@ -81,6 +88,7 @@ What each field's map holds, and every step that builds it. The
   524 of 545, and four of its subfields get none, such as *cure,
   mixture* and *recurrent, events*. Ecology places 544 of 548, and every
   subfield gets some. Epidemiology places 1,424 of 1,559, and every
+  subfield gets some. Physiology places 3,452 of 3,981, and every
   subfield gets some. Psychology methods places 99 of 104, and 11
   subfields get none. Theology's journals publish no work OpenAlex
   types as a review, and each subfield says so.
@@ -98,10 +106,10 @@ What each field's map holds, and every step that builds it. The
   each placed after the ones of the ten it cites, and the most cited
   first otherwise. A loop of papers citing each other starts at its most
   cited. Each says which earlier entries it builds on. A subfield's ten
-  hold a median of three that build on another in epidemiology and
-  biostatistics, three and a half in ecology, five in psychology methods
+  hold a median of three that build on another in epidemiology,
+  biostatistics and physiology, three and a half in ecology, five in psychology methods
   and none in theology; four epidemiology subfields hold none, two in
-  ecology, one in biostatistics and 23 of theology's 40. The maps start in 2015, so a classic from before
+  ecology and physiology, one in biostatistics and 23 of theology's 40. The maps start in 2015, so a classic from before
   then is not in the order.
 - **New papers:** the page asks OpenAlex, when the list is opened, for
   the 50 newest works dated from the map's last year to today that cite
@@ -207,8 +215,8 @@ setting.
 `uv run fieldmap check` tests a map against subfields named in the
 field's file: every one of five named subfields must name a group, and
 most of those held back must, as many as the file says. A new field's
-subfields come from its own scholarly society's list of units or
-classes, written before its papers are fetched.
+subfields come from an outside list of the field's units or classes,
+such as its scholarly society's, written before its papers are fetched.
 
 - **Biostatistics:** the five named in
   [the Academia.SE question](https://academia.stackexchange.com/questions/228054)
@@ -228,6 +236,12 @@ classes, written before its papers are fetched.
   back (diet, air pollution, mental health, research methods, social
   inequality). Research methods is missed; the nearest group is
   *guidelines, guideline, reviews, evidence, recommendations*.
+- **Physiology:** its named subfields are the systems the American
+  Journal of Physiology's sections cover. All five named (heart and
+  circulation, renal, lung, endocrinology and metabolism,
+  gastrointestinal and liver) and all six held back (exercise, hypoxia
+  and altitude, skeletal muscle, autonomic regulation, mitochondria,
+  pregnancy) are found.
 - **Psychology methods:** all five named (structural equation modeling,
   item response theory, missing data, meta-analysis, Bayesian methods)
   and all five held back (multilevel and longitudinal, mediation,
@@ -245,7 +259,7 @@ classes, written before its papers are fetched.
 
 `uv run fieldmap stability` reruns k-means on the same vectors at
 k = 30, 40 and 50, each with seeds 0 to 4, and compares the runs as step
-9 does. On each map's data, run 2026-12-29:
+9 does. On each map's data, run 2026-12-29, physiology's 2026-12-30:
 
 | Field | k | Seeds agree (mean adjusted Rand index, seed 0 against 1–4) | Groups found again under another seed | The map's 40 groups found at this k, seed 0 | Runs passing the check |
 |---|---|---|---|---|---|
@@ -258,6 +272,9 @@ k = 30, 40 and 50, each with seeds 0 to 4, and compares the runs as step
 | Epidemiology | 30 | 0.58 | 68% | 60% | 3 of 5 |
 | | 40 | 0.66 | 79% | 100% | 5 of 5 |
 | | 50 | 0.68 | 78% | 82% | 5 of 5 |
+| Physiology | 30 | 0.70 | 78% | 52% | 5 of 5 |
+| | 40 | 0.67 | 72% | 100% | 5 of 5 |
+| | 50 | 0.67 | 77% | 82% | 5 of 5 |
 | Psychology methods | 30 | 0.60 | 74% | 57% | 3 of 5 |
 | | 40 | 0.61 | 69% | 100% | 5 of 5 |
 | | 50 | 0.69 | 75% | 88% | 5 of 5 |
@@ -268,11 +285,12 @@ k = 30, 40 and 50, each with seeds 0 to 4, and compares the runs as step
 About two in three to four in five of a map's groups come back under
 another seed; the rest split or merge differently from run to run. Of
 the 40 groups, the four reruns all find 17 in biostatistics, 20 in
-ecology, 20 in epidemiology, 25 in psychology methods and 15 in
-theology, and none find 3, 0, 2, 2 and 4. Two maps' largest group is
+ecology, 20 in epidemiology, 22 in physiology, 25 in psychology methods
+and 15 in theology, and none find 3, 0, 2, 2, 2 and 4. Two maps' largest group is
 found again in no rerun: epidemiology's *income, prevalence, social*,
 with 880 papers, and theology's *book, job, wisdom*, with 531. k = 40 is
-no clear optimum: seeds agree more at k = 50 on every map.
+no clear optimum: seeds agree more at k = 50 on every map but
+physiology, where they agree most at k = 30.
 
 ## Books on a subject
 
